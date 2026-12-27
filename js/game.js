@@ -2062,7 +2062,7 @@ function flagsBetween(a,b,ha,hb,n){ /* a string of prayer flags between two poin
 }
 function buildSanctuary(){
   var C=CITY,i,q,d;kids=[];walkers=[];C.taken=[];signQuads=[];
-  buildHouses();
+  placeHomes();C.homes.forEach(function(h){C.taken.push([h.x,h.y+CITY_S0,9]);});buildHouses();buildHomes();
   for(d=70;d<C.mainL-60;d+=rand(170,260))cityFlags(d,5.2);
   /* the flag poles of Base Camp, with strings running out to the ground */
   [[-14,-34],[62,30]].forEach(function(p,j){
@@ -2080,12 +2080,12 @@ function buildSanctuary(){
   buildSigns();buildPlace();
   var rocks=[],gr=[],big=[];
   for(i=0;i<2600;i++){var on=mainAt(rand(0,C.mainL),0),x=on.dx+rand(-90,90),y=on.s-CITY_S0+rand(-90,90),ns=nearestStreet(x,y).d,r=rng();
-    if(ns<2.6||!cityFree(x,y,1.2)||Math.hypot(x-placeSpot(6,0)[0],y-placeSpot(6,0)[1])<9)continue;
+    if(ns<2.6||!cityFree(x,y,1.2)||nearHome(x,y,13)||Math.hypot(x-placeSpot(6,0)[0],y-placeSpot(6,0)[1])<9)continue;
     if(r<0.2){rocks.push([y+CITY_S0,x]);if(ns<30)colliders.push({s:y+CITY_S0,dx:x,r:0.75});}else if(r<0.24&&ns>9){big.push([y+CITY_S0,x]);colliders.push({s:y+CITY_S0,dx:x,r:2.6});}else if(cityY(x,y)<620)gr.push([y+CITY_S0,x]);}
   plant(rockGeo(),rocks,0.45,1.1,[0xffffff,0xe8dfd4,0xcfcad2],true,0.1,150);
   plant(rockGeo(),big,2,3.6,[0xffffff,0xe8dfd4,0xcfcad2],true,0.15,330);
   plant(bladesGeo(11,0.5,0.8,0x8a7a3c,0xd0b566),gr,0.7,1.3,[0xffffff,0xf4e0b0],false,0,75);
-  buildLamps(C.houses.map(function(b){return [b.p[0][0]+0.3,b.p[0][1]+0.3,2.6];}));
+  buildLamps(C.houses.map(function(b){return [b.p[0][0]+0.3,b.p[0][1]+0.3,2.6];}).concat(homeLamps()));
   C.farSeg=[];buildCityMap();
 }
 
@@ -2162,7 +2162,7 @@ function buildRivers(){
 function riverNear(){var d=1e9;(CITY.riverPts||[]).forEach(function(p){d=Math.min(d,Math.hypot(p[0]-state.dx,p[1]-state.s+CITY_S0)-p[2]/2);});return d;}
 function buildValley(){
   var C=CITY,D=CITY_DATA,i,q,d,hi=ZONE.high;kids=[];walkers=[];C.taken=[];signQuads=[];
-  buildHouses();buildRivers();buildBridges();
+  placeHomes();C.homes.forEach(function(h){C.taken.push([h.x,h.y+CITY_S0,9]);});buildHouses();buildHomes();buildRivers();buildBridges();
   for(d=90;d<C.mainL-60;d+=rand(150,240)){q=mainAt(d,0);if(!bridgeAt(q.dx,q.s-CITY_S0))cityFlags(d,5.6);}
   /* resting places, walkers, people outside their houses, buffalo in the yards */
   for(i=0;i<4;i++){q=putMain(null,160+i*(C.mainL-300)/4,(i%2?-1:1)*7.5,3);if(Math.abs(cityY(q.dx+3,q.s-CITY_S0)-cityY(q.dx-3,q.s-CITY_S0))<2.6)makeChautari(q.s,q.dx);person({s:q.s+3.4,dx:q.dx},i%2?'w':'m');}
@@ -2178,12 +2178,12 @@ function buildValley(){
     (!hi&&kindAt(tx,ty-CITY_S0)!==5&&i%3===0?ban:br).push([ty,tx]);colliders.push({s:ty,dx:tx,r:0.4});}
   plant(broadleafGeo(),br,1.05,2.1,hi?[0xe8f4e0,0xd2e4c4,0xc4dcc0]:[0xffffff,0xf4ecc0,0xd8ecc0],true,0.15,125);
   plant(bananaGeo(),ban,0.9,1.4,[0xffffff,0xf0f8d8],true,0.1,140);
-  for(i=0;i<9000&&gr.length<2600;i++){q=mainAt(rand(0,C.mainL),0);tx=q.dx+rand(-34,34);ty=q.s-CITY_S0+rand(-34,34);k=kindAt(tx,ty);if(k===6||!cityFree(tx,ty,0.5))continue;ns=nearestStreet(tx,ty);if(ns.d<(ns.g[2]||1.3)+1.1)continue;
+  for(i=0;i<9000&&gr.length<2600;i++){q=mainAt(rand(0,C.mainL),0);tx=q.dx+rand(-34,34);ty=q.s-CITY_S0+rand(-34,34);k=kindAt(tx,ty);if(k===6||!cityFree(tx,ty,0.5)||nearHome(tx,ty,12))continue;ns=nearestStreet(tx,ty);if(ns.d<(ns.g[2]||1.3)+1.1)continue;
     if(i%14===0){rocks.push([ty+CITY_S0,tx]);colliders.push({s:ty+CITY_S0,dx:tx,r:0.7});}else gr.push([ty+CITY_S0,tx]);}
   plant(bladesGeo(9,0.5,0.7,0x4d6b2a,0xa9bc5c),gr,0.7,1.4,[0xffffff,0xf4e8b0],false,0,60);
   plant(rockGeo(),rocks,0.4,1,[0xffffff,0xe0dcd4],true,0.1,130);
   valleyWoods(br.concat(ban));
-  buildLamps(C.houses.filter(function(b,i){return i%2===0;}).map(function(b){return [b.p[0][0]+0.3,b.p[0][1]+0.3,2.6];}));
+  buildLamps(C.houses.filter(function(b,i){return i%2===0;}).map(function(b){return [b.p[0][0]+0.3,b.p[0][1]+0.3,2.6];}).concat(homeLamps()));
   buildCityMap();
 }
 function valleyWoods(near){ /* the hills across the valley, covered in simple crowns */
@@ -2236,7 +2236,7 @@ function travelTo(a,b,title,ch,build){ /* a, b: [lat,lng]; ch: the next stretch;
 function nextStretch(){ /* the mission, stretch by stretch */
   var i=STRETCHES.findIndex(function(q){return q.ch===state.chapter;}),A=STRETCHES[i],B=STRETCHES[i+1],mo=state.mounted;
   if(!B){winGame();return;}
-  travelTo(A.out,B.in,i?B.name:'End of chapter 1 · '+B.name,B.ch,function(){if(B.hour!==undefined)setHour(B.hour);var had=state.mission;startScene(B.ch,{mission:true,mounted:mo});['step','photo','flag','momo'].forEach(function(k){state.mission[k]=had[k];});storyGoal();showGoal();});
+  travelTo(A.out,B.in,i?B.name:'End of chapter 1 · '+B.name,B.ch,function(){if(B.hour!==undefined)setHour(B.hour);var had=state.mission;startScene(B.ch,{mission:true,mounted:mo});['step','photo','flag','momo'].forEach(function(k){state.mission[k]=had[k];});storyGoal();showGoal();saveGame();});
 }
 var STRETCHES=[
   {ch:5,in:[28.2076,83.9574],out:[28.2176,83.9769],name:'Pokhara'},
@@ -2257,7 +2257,7 @@ var MISSION={after:60,again:90,
 function newMission(){return {on:false,offer:false,wait:MISSION.after,step:0,talk:null,momo:false,photo:false,flag:false};}
 function missionSim(dt){ /* simulation: when to ask, and when the end of the road is reached */
   var m=state.mission;
-  if(!isTown()||m.talk||m.end||m.done)return;
+  if(!isTown()||m.talk||m.rest||m.end||m.done)return;
   var atEnd=Math.hypot(state.dx-CITY.nodes[CITY.goal].x,state.s-CITY_S0-CITY.nodes[CITY.goal].y)<12;
   if(!m.on){
     m.wait-=dt;
@@ -2290,8 +2290,16 @@ var STORY={
         {id:'baje4',np:'साथीले यो फोटो खिचेर ल्यायो। तिमी राख।',en:'My friend went, and brought me this photo. You keep it.',give:'photo'},
         {id:'baje5',np:'यही ठाउँ खोज, अनि मेरो यो लुङ्दर त्यहाँ बाँधिदेऊ।',en:'Find this same place, and tie my prayer flag there.',give:'flag'},
         {id:'baje6',np:'बिस्तारै जाऊ। हिमाल कतै भाग्दैन।',en:'Go slowly. The mountain is not running away.'}],
-      idle:[{id:'baje7',np:'म यहीँ बसेर हेरिरहन्छु।',en:'I will sit right here and keep watching.'}]}
+      idle:[{id:'baje7',np:'म यहीँ बसेर हेरिरहन्छु।',en:'I will sit right here and keep watching.'}]},
+    host:{np:'घरबेटी आमा',en:'Homestay mother',
+      lines:[{id:'ama1',np:'नमस्ते! थाक्नुभयो होला। बस्नुस्, बस्नुस्।',en:'Namaste! You must be tired. Sit, sit.'},
+        {id:'ama2',np:'तातो दाल भात खानुस्।',en:'Eat some hot dal bhat.',give:'dal'},
+        {id:'ama3',np:'आज यहीँ सुत्नुस्। बिहान हिमाल देखिन्छ।',en:'Sleep here tonight. In the morning you will see the mountains.'}]}
   },
+  homes:{ /* made-up names. d: how far along the trail (0 to 1), face: compass heading of the view you wake to */
+    nayapul:[{d:0.74,face:18,np:'पहेँलो बत्ती होमस्टे',en:'Yellow Lamp Homestay',near:'Birethanti'}],
+    chhomrong:[{d:0.36,face:12,np:'दुई बाख्रा होमस्टे',en:'Two Goats Homestay',near:'Jhinu'},{d:0.9,face:17,np:'न्यानो सिरक होमस्टे',en:'Warm Blanket Homestay',near:'Chhomrong'}],
+    sanctuary:[{d:0.05,face:127,np:'पहिलो घाम होमस्टे',en:'First Sun Homestay',near:'Machhapuchhre Base Camp'},{d:0.91,face:322,np:'हिउँको झ्याल होमस्टे',en:'Snow Window Homestay',near:'Annapurna Base Camp'}]},
   steps:[{who:'momo',icon:'🥟',np:'मोमो दिदीलाई भेट्नुहोस्',en:'Follow the glow to the momo stall'},
     {who:'grandpa',icon:'🌳',np:'पिपलमुनि हजुरबालाई भेट्नुहोस्',en:'Find Grandfather under the pipal tree'},
     {leave:true,icon:'🏔️',np:'नयाँपुलतिर जानुहोस्',en:'Follow the road to the mountains'},
@@ -2319,24 +2327,25 @@ function storyGoal(){ /* the glow leads to whoever is next, then out of town */
 function talkTarget(){ /* somebody with something to say, close enough to hear */
   if(!isTown()||state.mode!=='playing'||state.mission.talk||state.mission.offer||state.opening>0||Math.abs(state.speed)>7)return null;
   var s=storyStep(),best=null,bd=99;
-  ['momo','grandpa'].forEach(function(id){var v=storyPerson(id);if(!v)return;var d=Math.hypot(v.dx-state.dx,v.s-state.s),wanted=s&&s.who===id||!s&&id==='momo';
+  ['momo','grandpa','host0','host1'].forEach(function(id){var v=storyPerson(id);if(!v)return;var d=Math.hypot(v.dx-state.dx,v.s-state.s),wanted=s&&s.who===id||!s&&id==='momo'||v.home;
     if(d<(wanted?9:state.mounted||state.veh?0:4)&&d<bd){bd=d;best=v;}});
   return best;
 }
 function startTalk(v){
   var m=state.mission,s=storyStep();if(!s&&v.id==='momo'){m.on=true;m.step=0;m.asked=true;s=storyStep();}
-  var due=!!s&&s.who===v.id;m.talk={who:v.id,i:0,due:due};state.speed=0;state.gallop=false;
+  var due=!!s&&s.who===v.id||!!v.home;m.talk={who:v.home?'host':v.id,pid:v.id,i:0,due:due};if(v.home)m.dal=false;state.speed=0;state.gallop=false;
   emitSim('talk',{});
 }
 function talkLine(){var k=state.mission.talk;return k?STORY.people[k.who][k.due?'lines':'idle'][k.i]:null;}
 function nextLine(){
   var m=state.mission,k=m.talk;if(!k)return;
   if(++k.i<STORY.people[k.who][k.due?'lines':'idle'].length){emitSim('talk',{});return;}
-  m.talk=null;if(k.due)m.step=(m.step||0)+1;emitSim('talkEnd',{step:m.step,due:k.due});
+  m.talk=null;if(k.who==='host'){startRest(+k.pid.slice(4));emitSim('rest',{});return;}
+  if(k.due)m.step=(m.step||0)+1;emitSim('talkEnd',{step:m.step,due:k.due});
 }
 function storySim(){ /* things you are handed; you stand still while somebody talks */
   var l=talkLine();if(!l)return false;
-  state.speed=0;if(l.give&&!state.mission[l.give]){state.mission[l.give]=true;if(l.give==='momo'){state.stamina=100;state.exhausted=false;}emitSim('give',{what:l.give});}
+  state.speed=0;if(l.give&&!state.mission[l.give]){state.mission[l.give]=true;if(l.give==='momo'||l.give==='dal'){state.stamina=100;state.exhausted=false;}emitSim('give',{what:l.give});}
   return true;
 }
 /* ---- on screen ---- */
@@ -2350,9 +2359,9 @@ function showTalk(){
   document.body.classList.add('talking','chat');$('talk').classList.remove('hidden');
   $('talkWho').textContent=P.np+' · '+P.en;$('talkNp').textContent=l.np;$('talkEn').textContent=l.en;
   $('talkDots').innerHTML=Array(n+1).join('<i></i>');for(var i=0;i<=k.i;i++)$('talkDots').children[i].className='on';
-  $('talkGive').innerHTML=l.give==='photo'?'<img alt="An old photo of Fishtail seen from base camp" src="'+PHOTO_URL+'">':l.give==='flag'?FLAG_SVG:l.give==='momo'?'<span>🥟</span>':'';
-  $('talkGive').className=l.give||'';sayAloud(l.id);
-  var hi=k.who==='momo'?1:0.62;tone(300*hi,0.12,'triangle',0.07,350*hi);tone(340*hi,0.14,'triangle',0.06,290*hi,0.13);
+  $('talkGive').innerHTML=l.give==='photo'?'<img alt="An old photo of Fishtail seen from base camp" src="'+PHOTO_URL+'">':l.give==='flag'?FLAG_SVG:l.give==='momo'||l.give==='dal'?'<span>'+(l.give==='dal'?'🍛':'🥟')+'</span>':'';
+  $('talkGive').className=l.give==='dal'?'momo':l.give||'';sayAloud(l.id);
+  var hi=k.who==='grandpa'?0.62:1;tone(300*hi,0.12,'triangle',0.07,350*hi);tone(340*hi,0.14,'triangle',0.06,290*hi,0.13);
 }
 function hideTalk(){document.body.classList.remove('talking','chat');$('talk').classList.add('hidden');if(voice){voice.pause();voice=null;}}
 function showGoal(){
@@ -2362,7 +2371,7 @@ function showGoal(){
 }
 function togglePhoto(on){var p=$('photoView');if(on===undefined)on=p.classList.contains('hidden');if(on&&!state.mission.photo)return;if(on)$('photoImg').src=PHOTO_URL;p.classList.toggle('hidden',!on);}
 function talkCamera(gy){ /* over your shoulder, at the one who is talking; or away to the mountain */
-  var k=state.mission.talk,v=k&&storyPerson(k.who);if(!v)return false;
+  var k=state.mission.talk,v=k&&storyPerson(k.pid||k.who);if(!v)return false;
   var l=talkLine(),u=Math.atan2(state.dx-v.dx,state.s-v.s),X=v.g.position.x,Z=v.g.position.z,Y=v.g.position.y,cut=talkCam!==k.who+(l.look||'');
   if(l.look){var a=-0.036;if(cut)talkPos.set(X+1.5,Y+15,Z+4);talkPos.y+=0.004;openCam.d.set(Math.sin(a),0.085,-Math.cos(a));camTarget.copy(talkPos).addScaledVector(openCam.d,24);}
   else{u=v.cam===undefined?u+0.42:v.cam;var r=3.1;v.g.rotation.y=angleLerp(v.g.rotation.y,Math.PI-u-0.25,cut?1:0.1);_desired.set(X+Math.sin(u)*r,Y+1.85,Z-Math.cos(u)*r);if(cut)talkPos.copy(_desired);else talkPos.lerp(_desired,0.05);talkPos.y=Math.max(talkPos.y,groundH(talkPos.x,talkPos.z)+1);camTarget.set(X-Math.cos(u)*0.12,Y+1.42,Z-Math.sin(u)*0.12);}
@@ -2370,6 +2379,107 @@ function talkCamera(gy){ /* over your shoulder, at the one who is talking; or aw
   talkCam=k.who+(l.look||'');camera.position.copy(talkPos);camera.lookAt(camTarget);
   var f=l.look?30:46;if(Math.abs(camera.fov-f)>.02){camera.fov=f;camera.updateProjectionMatrix();}
   return true;
+}
+
+/* ================= HOMESTAYS AND SAVING =================
+   STORY.homes says where they stand. The house itself is a normal house of the
+   map (so walls, roof and night windows come for free); buildHomes adds the
+   porch, the table, the sign and the mother who runs it. Talk to her: you eat,
+   sleep and wake at first light, and the game is saved.
+   A save is one small plain record, see saveRecord. */
+function homeAt(h,f,r){return [h.x+Math.sin(h.h)*f+Math.cos(h.h)*r,h.y+Math.cos(h.h)*f-Math.sin(h.h)*r];}
+function placeHomes(){ /* finds the flattest free spot near the wanted distance; once for each stretch */
+  var C=CITY,L=STORY.homes[ZONE.map];if(C.homes)return;C.homes=[];if(!L)return;
+  L.forEach(function(H){
+    var best=null,d,i;
+    for(i=-32;i<=32;i++)[-1,1].forEach(function(sd){d=clamp(H.d*C.mainL+i*6,24,C.mainL-20);
+      [10,13].forEach(function(off){var q=mainAt(d,sd*off),h={x:q.dx,y:q.s-CITY_S0,h:q.h+(sd>0?-Math.PI/2:Math.PI/2)},lo=1e9,hi=-1e9,bad=false;
+        [-3.2,0,3.2,6.5].forEach(function(f){[-5,0,5].forEach(function(r){var p=homeAt(h,f,r),y=cityY(p[0],p[1]);lo=Math.min(lo,y);hi=Math.max(hi,y);if(!cityFree(p[0],p[1],2)||nearestStreet(p[0],p[1]).d<(f<4?3:0.2)||CITY_DATA.br&&bridgeAt(p[0],p[1]))bad=true;});});
+        if(isAlpine()&&Math.hypot(h.x-PLACE.x,h.y-PLACE.y)<60)bad=true;
+        if(bad)return;var c=hi-lo+Math.abs(i)*0.02+(off>10?0.3:0);if(!best||c<best.c)best={c:c,h:h};});});
+    if(!best)return;var h=best.h,p=[homeAt(h,2.8,4.5),homeAt(h,2.8,-4.5),homeAt(h,-2.8,-4.5),homeAt(h,-2.8,4.5)],a=0,lo=1e9,hi=-1e9;
+    p.forEach(function(q,k){var n=p[(k+1)%4],y=cityY(q[0],q[1]);a+=q[0]*n[1]-n[0]*q[1];lo=Math.min(lo,y);if(k<2)hi=Math.max(hi,y);hi=Math.max(hi,y-0.6);});if(a<0)p.reverse();
+    var b={p:p,f:2,front:-1,lo:lo-0.6,base:hi+0.3,top:hi+6.2,x:h.x,y:h.y,home:true};C.houses.push(b);addWalls(b,p);
+    h.y0=b.base;h.np=H.np;h.en=H.en;h.near=H.near;h.face=H.face*Math.PI/180;C.homes.push(h);});
+}
+function homeLamps(){return CITY.homes.map(function(h){var q=homeAt(h,5.4,0);return [q[0],q[1],h.y0+2.4-cityY(q[0],q[1])];});}
+function nearHome(x,y,r){return (CITY.homes||[]).some(function(h){return Math.hypot(h.x-x,h.y-y)<r;});}
+function buildHomes(){
+  var wood=mat(0x7a4a2a,1),dark=mat(0x5a3620,1),stone=mat(0x9c9484,1,true),roof=mat(isAlpine()?0x3f78b4:0x5f7f9c,1),white=mat(0xf6f0e2,1);
+  CITY.homes.forEach(function(h,n){
+    var g=new THREE.Group(),i;g.position.set(h.x,h.y0,-(h.y+CITY_S0));g.rotation.y=Math.PI-h.h;        /* +z is the front, +x is the left hand of the house */
+    function add(geo,m,x,y,z,sx,sy,sz){var o=new THREE.Mesh(geo,m);o.position.set(x,y,z);if(sx)o.scale.set(sx,sy,sz);o.castShadow=o.receiveShadow=true;g.add(o);return o;}
+    add(B3,stone,0,-1.55,4.05,9.4,3.0,2.5);add(B3,wood,0,-0.02,4.05,9.5,0.12,2.6);                      /* the porch */
+    [-4.5,-1.6,1.6,4.5].forEach(function(x){add(B3,dark,x,1.35,5.15,0.16,2.7,0.16);});add(B3,dark,0,2.72,5.15,9.4,0.16,0.18);
+    add(B3,roof,0,3.05,4.15,10,0.09,3.1).rotation.x=0.2;
+    [0,1,2].forEach(function(k){add(B3,stone,-2.9,-0.28-k*0.3,5.6+k*0.38,1.7,0.3,0.44);});                /* steps down */
+    add(B3,wood,2.6,0.75,4.1,2,0.09,0.9);[[1.8,3.8],[3.4,3.8],[1.8,4.4],[3.4,4.4]].forEach(function(q){add(B3,dark,q[0],0.36,q[1],0.09,0.75,0.09);});
+    add(B3,wood,2.6,0.45,3.25,2.1,0.08,0.36);add(B3,dark,2.6,0.2,3.25,1.9,0.45,0.1);
+    [2.1,3.1].forEach(function(x){add(new THREE.CylinderGeometry(0.27,0.22,0.05,14),mat(0xc9a24a,0.5),x,0.83,4.1);add(new THREE.SphereGeometry(0.15,10,6),white,x,0.85,4.08,1,0.7,1);add(new THREE.SphereGeometry(0.07,8,6),mat(0xe0a32e),x+0.15,0.87,4.2,1,0.6,1);add(new THREE.SphereGeometry(0.07,8,6),mat(0x4f8a3a),x-0.13,0.87,4.22,1,0.6,1);});
+    for(i=0;i<6;i++){var x=[-4.3,-3.95,0.4,0.8,4.35,1.2][i];add(new THREE.CylinderGeometry(0.17,0.12,0.26,9),mat(0xa8552f),x,0.18,4.95);add(new THREE.IcosahedronGeometry(0.2,0),mat(i%2?0xe8871e:0xf0b429),x,0.44,4.95);}
+    add(B3,mat(0x4f2f1c,1),-2.9,1.15,2.84,1.15,2.2,0.1);add(B3,mat(0xb23a30),-2.9,1.6,2.92,0.9,0.7,0.02);      /* the door and its curtain */
+    var bd=add(B3,[dark,dark,dark,dark,new THREE.MeshLambertMaterial({map:textBoardTexture([h.np,h.en],'#7a2a1a','#fff3d6','#ffd98a')}),dark],1.3,3.62,5.62,5.2,1.25,0.1);bd.rotation.x=-0.06;
+    var lamp=add(new THREE.SphereGeometry(0.15,10,8),new THREE.MeshBasicMaterial({color:0xffd27a}),0,2.45,5.15);lamp.castShadow=false;
+    for(i=0;i<13;i++){var fl=homeAt(h,5.35,(i-6)*0.72);addFlag(fl[0],h.y0+2.42,-fl[1]-CITY_S0,-h.h,i);}
+    addProp(g,h.y+CITY_S0);
+    var q=homeAt(h,6.9,-1.2);person({s:q[1]+CITY_S0,dx:q[0]},'w','host'+n);var v=villagers[villagers.length-1];v.home=h;v.g.rotation.y=Math.PI-h.h;
+  });
+}
+/* ---- a night's sleep: rest = {t, home}. Dark until 1.6, asleep until 4.4, then the view until 9.5 ---- */
+function startRest(i){state.mission.rest={t:0,home:i};state.speed=0;state.gallop=false;}
+function wakeUp(){
+  var m=state.mission,h=CITY.homes[m.rest.home],q=homeAt(h,8.6,1.4),k=homeAt(h,8.8,5.2);
+  state.dx=q[0];state.s=q[1]+CITY_S0;state.rel=h.face;state.mounted=false;state.wantOff=false;state.hopT=0;state.camYaw=-h.face;
+  state.horseSpot={s:k[1]+CITY_S0,dx:k[0],rel:h.h+1.2};state.stamina=100;state.exhausted=false;state.hearts=3;m.woke=true;
+  if(!Object.keys(NET.friends).length)setHour(6.35);                                                     /* friends share one sky, so then the clock stays */
+  saveGame(h.near);
+}
+function restSim(dt){
+  var r=state.mission.rest;if(!r)return false;var t0=r.t;r.t+=dt;state.speed=0;
+  if(t0<1.6&&r.t>=1.6){wakeUp();emitSim('asleep',{});}
+  if(r.t>5.6&&(input.forward||input.left||input.right)||r.t>9.5){state.mission.rest=null;emitSim('morning',{});return false;}
+  return true;
+}
+function showRest(){ /* every picture: how dark it is */
+  var r=state.mission.rest,e=$('night'),o=r?r.t<1.6?r.t/1.4:1-smooth(4.2,6,r.t):0;e.classList.toggle('hidden',!(o>0));if(o>0)e.style.opacity=Math.min(1,o);
+}
+function restCamera(){
+  var r=state.mission.rest;if(!r||r.t<1.6)return false;
+  var h=CITY.homes[r.home],a=h.face,t=r.t-4.2,x=state.dx-Math.sin(a)*(4.6-t*0.12)+Math.cos(a)*1.5,y=state.s-CITY_S0-Math.cos(a)*(4.6-t*0.12)-Math.sin(a)*1.5;
+  camera.position.set(x,Math.max(cityY(x,y)+1.5,cityY(state.dx,state.s-CITY_S0)+2.1+t*0.09),-y-CITY_S0);
+  camera.lookAt(camera.position.x+Math.sin(a),camera.position.y+0.13,camera.position.z-Math.cos(a));
+  if(Math.abs(camera.fov-52)>0.02){camera.fov=52;camera.updateProjectionMatrix();}
+  talkCam='rest';return true;
+}
+/* ---- saving: one record, kept in the browser, and on claude.ai also with your own account ---- */
+var SAVE={key:'trekking-in-nepal',rec:null,doc:null};
+function saveRecord(place){var m=state.mission,h=state.horseSpot||{s:state.s,dx:state.dx,rel:0},r=function(n){return Math.round((n||0)*100)/100;};
+  return {v:1,z:state.chapter,x:r(state.dx),y:r(state.s-CITY_S0),h:r(state.rel),on:state.mounted?1:0,hx:r(h.dx),hy:r(h.s-CITY_S0),t:r(worldClock.hour),
+    m:{on:m.on?1:0,step:m.step||0,photo:m.photo?1:0,flag:m.flag?1:0,momo:m.momo?1:0,done:m.done?1:0},place:place||ZONE.title[0],when:Date.now()};}
+function goodSave(d){return d&&d.v===1&&[5,6,7,8].indexOf(d.z)>=0&&['x','y','h','hx','hy','t','when'].every(function(k){return typeof d[k]==='number'&&isFinite(d[k]);})&&d.m&&typeof d.m==='object'?d:null;}
+function saveGame(place){
+  if(!isTown())return;var r=SAVE.rec=saveRecord(place);
+  try{localStorage.setItem(SAVE.key,JSON.stringify(r));}catch(e){}
+  if(SAVE.doc)SAVE.doc.set(r).catch(function(){});
+  showContinue();
+}
+function findSave(){
+  try{SAVE.rec=goodSave(JSON.parse(localStorage.getItem(SAVE.key)));}catch(e){}showContinue();
+  if(!window.claude||!window.claude.use)return;
+  Promise.all([window.claude.use('db'),window.claude.use('user')]).then(function(a){if(!a[0]||!a[1])return;
+    return a[1].id().then(function(id){if(!id)return;var doc=a[0].doc('data/users/'+id+'/save');return doc.get().then(function(q){var d=q.exists?goodSave(q.data()):null;
+      SAVE.doc=doc;if(d&&(!SAVE.rec||d.when>SAVE.rec.when)){SAVE.rec=d;showContinue();}});});}).catch(function(){});
+}
+function showContinue(){var b=$('continueBtn'),r=SAVE.rec;b.classList.toggle('hidden',!r);$('sunsetRideBtn').classList.toggle('ghost',!!r);$('sunsetRideBtn').textContent=r?'New game':'Start riding';if(r)b.textContent='Continue · '+String(r.place).slice(0,40);}
+function continueGame(){
+  var d=SAVE.rec;if(!d)return;setHour(clamp(d.t,0,24));
+  startScene(d.z,{mission:!!d.m.on,mounted:!!d.on,saved:d});
+}
+function putSave(d){ /* called by startScene when the place is ready */
+  var m=state.mission;state.dx=d.x;state.s=d.y+CITY_S0;state.rel=d.h;state.mounted=!!d.on;state.rideIn=0;state.horseSpot={s:d.hy+CITY_S0,dx:d.hx,rel:d.h};
+  m.on=!!d.m.on;m.step=clamp(d.m.step|0,0,2);['photo','flag','momo','done'].forEach(function(k){m[k]=!!d.m[k];});if(m.done||m.on)m.asked=true;
+  if(!isFinite(cityY(d.x,d.y))||insideHouse(d.x,d.y)){state.dx=firstSpot()[0];state.s=firstSpot()[1]+CITY_S0;}
+  storyGoal();missionLook(false);if(m.done&&tieRope)tieRope.grow(1.2);
 }
 
 /* ================= THE ENDING =================
@@ -2399,7 +2509,7 @@ function endingSim(dt){
     if(Math.abs(e.h)<0.09){e.near+=dt;e.h*=1-Math.min(1,dt*4);if(e.near>0.45)endPhase('there');}else e.near=0;
   }else if(e.phase==='there'&&e.t>6)endPhase('tie');
   else if(e.phase==='tying'&&e.t>2.8)endPhase('wind');
-  else if(e.phase==='wind'&&e.t>15){m.end=null;m.on=false;m.done=true;m.asked=true;emitSim('win',{});}
+  else if(e.phase==='wind'&&e.t>15){m.end=null;m.on=false;m.done=true;m.asked=true;saveGame('Annapurna Base Camp');emitSim('win',{});}
   return true;
 }
 /* ---- on screen ---- */
@@ -4980,6 +5090,7 @@ function horseGap(){return Math.hypot(state.s-state.horseSpot.s,state.dx-state.h
 function eAction(){
   if(!isSunset()||state.mode!=='playing'||state.hopT>0||state.mission.offer)return '';
   if(state.mission.talk)return 'next';
+  if(state.mission.rest)return '';
   if(state.mission.end)return state.mission.end.phase==='tie'?'tie':'';
   if(atPlace())return 'match';
   if(talkTarget())return 'talk';
@@ -5070,7 +5181,7 @@ function setAvatar(){
   $('jumpCap').textContent=cfg.jumpCap;
 }
 function resetRun(){
-  LIFE.fill=2;hideOffer();hideTalk();showEnding(null);if(tieRope)tieRope.grow(0);togglePhoto(false);endOpening();state.guide=false;
+  LIFE.fill=2;hideOffer();hideTalk();showEnding(null);$('night').classList.add('hidden');if(tieRope)tieRope.grow(0);togglePhoto(false);endOpening();state.guide=false;
   resetPlayerRecord(state.player);
   simEvents.length=0;
   if(PATH.ch.theme==='sunset'&&state.ride==='horse'){
@@ -5238,6 +5349,7 @@ function startScene(idx,opt){
   camPos.set(_p.x+Math.sin(state.camYaw)*11,groundY(state.s,isCity()?state.dx:0)+4.6,_p.z+Math.cos(state.camYaw)*11);
   if(opt.mission){state.mission.on=true;state.mounted=!!opt.mounted;if(isTown())resetHorse();else if(state.mounted)state.dx=0.9;if(state.mounted)state.rideIn=2.5;missionLook(false);}
   $('btnForward').classList.add('pulse');
+  if(opt.saved)putSave(opt.saved);
   if(opt.opening&&isTown())startOpening();
   else if(isTown())showBanner(ZONE.title[0],ZONE.title[1]);
   else if(!opt.mission)showBanner('Pokhara road','Walk up to your horse and press E to ride');
@@ -5363,7 +5475,7 @@ function drawWorld(){
   var px=WX(ll.lng),py=WY(ll.lat),r=isCity()?state.rel:0;x.save();x.translate(px,py);x.fillStyle='rgba(232,80,46,.25)';x.beginPath();x.arc(0,0,24,0,7);x.fill();x.rotate(r);x.beginPath();x.moveTo(0,-17);x.lineTo(12,13);x.lineTo(0,6);x.lineTo(-12,13);x.closePath();x.fillStyle='#e8502e';x.strokeStyle='#fff';x.lineWidth=3;x.fill();x.stroke();x.restore();
 }
 function placeLL(s,dx){return isCity()?[ZONE.lng+dx/98100,ZONE.lat+(s-CITY_S0)/110830]:[playerLatLng().lng,playerLatLng().lat];}
-function worldIcons(){var o=[];if(!state.mounted&&horseGap()>6){var q=placeLL(state.horseSpot.s,state.horseSpot.dx);o.push(['🐎',q[0],q[1],'#7a4a22']);}PARK.forEach(function(v){if(v===state.veh)return;var q=placeLL(v.y+CITY_S0,v.x);o.push([VEH[v.kind].icon,q[0],q[1],VEH[v.kind].colour]);});friendList().forEach(function(f){if(!f.near)return;var q=placeLL(f.at.y+CITY_S0,f.at.x);o.push(['🙂',q[0],q[1],f.colour||'#ff8a3c']);});return o;}
+function worldIcons(){var o=[];if(isValley()||isAlpine())(CITY.homes||[]).forEach(function(h){var q=placeLL(h.y+CITY_S0,h.x);o.push(['🛏️',q[0],q[1],'#8a4a24']);});if(!state.mounted&&horseGap()>6){var q=placeLL(state.horseSpot.s,state.horseSpot.dx);o.push(['🐎',q[0],q[1],'#7a4a22']);}PARK.forEach(function(v){if(v===state.veh)return;var q=placeLL(v.y+CITY_S0,v.x);o.push([VEH[v.kind].icon,q[0],q[1],VEH[v.kind].colour]);});friendList().forEach(function(f){if(!f.near)return;var q=placeLL(f.at.y+CITY_S0,f.at.x);o.push(['🙂',q[0],q[1],f.colour||'#ff8a3c']);});return o;}
 function inOpen(l,a){var c=false;NP.open.forEach(function(r){for(var i=0,j=r.length-2;i<r.length;j=i,i+=2){var xi=NP.box[0]+r[i]/1e4,yi=NP.box[2]+r[i+1]/1e4,xj=NP.box[0]+r[j]/1e4,yj=NP.box[2]+r[j+1]/1e4;if((yi>a)!==(yj>a)&&l<(xj-xi)*(a-yi)/(yj-yi)+xi)c=!c;}});return c;}
 (function(){
   var cv=$('worldMap'),pt=wm.ptr,note=null;
@@ -5493,6 +5605,7 @@ document.querySelectorAll('[data-chapter]').forEach(function(btn){
   });
 });
 $('sunsetRideBtn').addEventListener('click',startSunsetRide);
+$('continueBtn').addEventListener('click',function(){initAudio();continueGame();});findSave();
 $('sunsetOnlyBtn').addEventListener('click',function(){setHour(GOLDEN);startScene(4);});
 $('mountBtn').addEventListener('click',function(){initAudio();doE();});
 $('momoBtn').addEventListener('click',function(){initAudio();greet();});
@@ -5898,7 +6011,7 @@ function updatePlaying(dt,t){
   missionSim(dt);if(state.mission.offer)return;
   var rideIn=state.rideIn>0&&!(input.forward||input.left||input.right||input.rein);
   if(rideIn)state.rideIn-=dt;else state.rideIn=0;
-  if(storySim()||endingSim(dt))return;
+  if(storySim()||restSim(dt)||endingSim(dt))return;
   if(state.veh){vehSim(dt);btnGallop.classList.toggle('on',!!(state.gallop||input.gallopKey));return;}
   if(state.hopT>0){state.hopT-=dt;state.speed=0;return;}      /* mid-hop: getting on or off */
   if(state.wantOff&&state.grounded&&state.speed<1.2){dismountHorse();return;}
@@ -6097,8 +6210,11 @@ function handleSimEvents(){
     }else if(e.type==='offer'){showOffer();
     }else if(e.type==='talk'){if(state.mission.talk)showTalk();
     }else if(e.type==='ending'){showEnding(e.phase);
+    }else if(e.type==='rest'){hideTalk();document.body.classList.add('talking','chat');
+    }else if(e.type==='asleep'){$('minimap').classList.remove('intro');sfxBell();updateHearts();
+    }else if(e.type==='morning'){document.body.classList.remove('talking','chat');missionLook(false);setMountUI();showBanner('शुभ बिहानी','Good morning · '+SAVE.rec.place);
     }else if(e.type==='give'){sfxBell();
-    }else if(e.type==='talkEnd'){hideTalk();if(!e.due)missionLook(false);if(e.due){storyGoal();missionLook(true);tone(659,0.3,'triangle',0.09);tone(880,0.5,'triangle',0.08,null,0.14);if(e.step===2)showToast('Press I to look at the photo');}
+    }else if(e.type==='talkEnd'){hideTalk();if(!e.due)missionLook(false);if(e.due){storyGoal();missionLook(true);saveGame('Lakeside');tone(659,0.3,'triangle',0.09);tone(880,0.5,'triangle',0.08,null,0.14);if(e.step===2)showToast('Press I to look at the photo');}
     }else if(e.type==='missionOn'){hideOffer();storyGoal();missionLook(true);sfxNeigh();tone(523,0.3,'triangle',0.1);tone(659,0.3,'triangle',0.1,null,0.14);tone(784,0.6,'triangle',0.1,null,0.28);
     }else if(e.type==='missionLater'){hideOffer();missionLook(false);
     }else if(e.type==='leaveTown'){simEvents.length=0;nextStretch();return;
@@ -6335,7 +6451,8 @@ function updateCamera(dt,t){
   }
   if(state.opening>0&&state.mode==='playing'){openingCamera(gy);placeSun(gy);return;}
   if(state.mission.talk&&state.mode==='playing'&&talkCamera(gy)){placeSun(gy);return;}
-  if(isTown()&&state.mode==='playing'&&endingCamera(dt)){placeSun(gy);return;}
+  if(isTown())showRest();
+  if(isTown()&&state.mode==='playing'&&(restCamera()||endingCamera(dt))){placeSun(gy);return;}
   if(talkCam&&state.mode!=='won'){talkCam=0;camPos.copy(_desired);camTarget.copy(_look);camera.fov=62;camera.updateProjectionMatrix();}
   camera.position.copy(camPos);
   if(state.shake>0){

@@ -61,7 +61,7 @@ A momo seller sends you to a grandfather who never reached base camp. He gives y
 
 Step 13 also holds: waterfalls, big hills, stone steps, wooden and stone homestays, trekkers, tourists and locals walking both ways, chickens; homestays as save points (rest, eat dal bhat, the game saves, you wake to a new view); snow that starts to fall near the top; danger from Himalayan black bears and snow leopards (tigers do not live up there).
 
-## What exists today (version 19)
+## What exists today (version 20)
 
 - Step 1, done: Pokhara is 6.4 by 6.4 km at true size, with 25,688 houses and 316 km of roads and paths: the whole of Fewa Lake, Damside, the Peace Pagoda, Khapaudi, Pame and Sarangkot. It is cut into 64 map files and loaded near the player only.
 - Step 2, done: the full 86 km line. In Pokhara the trail follows Lakeside road, Hallan Chowk and the road to Zero Kilometer. Then three real stretches on the way: Nayapul to Birethanti, the Jhinu bridge to Chhomrong, and the Sanctuary up to ABC. A travel card covers the gaps.
@@ -75,6 +75,7 @@ Step 13 also holds: waterfalls, big hills, stone steps, wooden and stone homesta
 - Step 11, done: search for `RIDING TOGETHER`. Every player sends `netRecord()` 15 times a second; `netHear` keeps only numbers and a cleaned name; `friendAt` reads them 140 ms late, so movement is smooth; `friendFrame` draws the friend, their horse and what they drive. Two wires: `roomWire` (the `room` capability of the claude.ai page, for people the page is shared with who are signed in) and `tabWire` (two tabs of one browser, also used by `tests/friends.js`). A public website of our own needs a third wire with a small server; that is a later choice for the owner. Whoever joined first keeps the clock.
 - Step 12, built (the private test with a friend is still the owner's to do): search for `PHOTO MODE` (C or the camera button; `state.mode` is 'photo', the world holds still, `photoFrame` moves the camera, `takePhoto` draws the picture, `savePhoto` uses the `downloads` capability on claude.ai and a normal download elsewhere) and `THUMB STICK` (`input.steer` is how far it leans; body class `touch` swaps the buttons for the stick). `tests/phone.js` checks both on three screens.
 - Step 13, the ending, done: search for `THE ENDING`. `PLACE` is where the old photo was taken. `mission.end` = {phase, t, h}: match, there, tie, tying, wind; `endingSim` moves it, `endingCamera` and `showEnding` draw it. The words are in `STORY.end`. `gust` makes every prayer flag blow harder. If the land at base camp changes, take the photo again: `node tools/old_photo.js /tmp/raw.png && python3 tools/old_photo.py /tmp/raw.png maps/photo.jpg`. `cragMap` paints rock and snow on high ground, `lodgeTexture` gives the hills stone and wooden houses. `tests/ending.js` plays it.
+- Step 13, homestays and saving, done: search for `HOMESTAYS AND SAVING`. `STORY.homes` lists them; `placeHomes` finds a flat spot, `buildHomes` adds porch, sign and host; `mission.rest` = {t, home} is the night's sleep. `saveRecord` is the one plain record that is saved: in localStorage, and on claude.ai also in the `db` capability under the player's own private path. Saved after every night, at the start of each stretch and after each story talk; `continueGame` and `putSave` bring it back. `tests/home.js` checks it.
 
 ## How the code works
 
