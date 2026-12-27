@@ -96,6 +96,8 @@
   .ctl .cap{font-size:9px;letter-spacing:.16em;text-transform:uppercase;opacity:.85}
   .ctl.turn,.ctl.act{width:68px;height:68px}
   .ctl.big{width:80px;height:80px;border-radius:50%}
+  #dark{position:absolute;inset:0;background:#05070f;opacity:0;pointer-events:none;z-index:1}
+  #hud>*{transition:opacity .8s}body.opening #hud>*:not(#banner){opacity:0!important;pointer-events:none!important}
   #banner{position:absolute;top:23%;left:50%;transform:translate(-50%,-50%) scale(.96);text-align:center;opacity:0;transition:opacity .35s,transform .35s;width:min(92vw,560px)}
   #banner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
   #banner .flagsRow{display:flex;justify-content:center;gap:3px;margin-bottom:8px}
@@ -306,6 +308,7 @@
   <div id="mapCredit" class="hidden"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>
 </div>
 
+<div id="dark"></div>
 <div id="hud" class="hidden">
   <div id="topbar">
     <div id="altBox" class="plate">
@@ -440,7 +443,7 @@
   <div class="card">
     <div class="route">Pokhara · before sunrise</div>
     <h1>Ride into Pokhara</h1>
-    <p>Explore Lakeside on your horse. When you are ready for the mountains, follow the glow.</p>
+    <p>The sun is about to find the mountains. Ride down to the lake and see who is awake.</p>
     <button class="primary" id="sunsetRideBtn">Start riding</button>
     <button class="primary ghost" id="sunsetOnlyBtn">Sunset ride only</button>
     <button class="primary ghost" id="sunsetMenuBtn">All rides &amp; chapters</button>

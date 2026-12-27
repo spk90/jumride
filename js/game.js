@@ -984,7 +984,7 @@ function applyDay(){
 var houseMat=null,lampGlow=null,dayT=0;
 function dayFrame(dt){
   if(!isSunset())return;
-  if(state.mode==='playing'&&!state.mission.offer)tickDay(dt);
+  if(state.mode==='playing'&&!state.mission.offer&&!(state.opening>0))tickDay(dt);
   dayT-=dt;if(dayT<=0||Math.abs(worldClock.hour-dayShown)>0.05){dayT=0.1;dayShown=worldClock.hour;applyDay();}
 }
 function setHour(h){worldClock.hour=h;dayT=0;if(isSunset())applyDay();}
@@ -1093,6 +1093,7 @@ var kids=[],walkers=[];
    the horse, the camera and multiplayer packets all work unchanged.
    Drawing is split into big tiles so only what is in view is drawn. */
 var CITY_S0=800,CITY=null;
+function firstSpot(){return ZONE.open||CITY_START;}   /* where a new game begins: on the hill above the lake */
 var CITY_START,CITY_ROAD0,CITY_EXIT;   /* set by useZone() */
 function isCity(){return !!PATH&&!!PATH.flat;}
 function b64Array(T,s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new T(u.buffer);}
@@ -1583,7 +1584,7 @@ function* detailTile(t){
   if(sq.length){g.add(signMesh(sq));yield;}
   if(tank.length)g.add(tankMesh(tank));
   /* trees: full ones near you, a crown each from farther away */
-  var tr=t.trees.filter(function(q){return Math.hypot(q[0]-CITY_START[0],q[1]-CITY_START[1]-12)>26&&!C.taken.some(function(k){return Math.hypot(k[0]-q[0],k[1]-CITY_S0-q[1])<k[2]+1.5;});});
+  var tr=t.trees.filter(function(q){return Math.hypot(q[0]-CITY_START[0],q[1]-CITY_START[1]-12)>26&&Math.hypot(q[0]-firstSpot()[0]-6,q[1]-firstSpot()[1]-4)>21&&!C.taken.some(function(k){return Math.hypot(k[0]-q[0],k[1]-CITY_S0-q[1])<k[2]+1.5;});});
   t.cols=tr.map(function(q){return {s:q[1]+CITY_S0,dx:q[0],r:0.4};});yield;
   if(tr.length){
     var d=new THREE.Object3D(),c=new THREE.Color(),seg={},cr=new THREE.InstancedMesh(TM.crownG,TM.crown,tr.length),tints=[0xffffff,0xf4ecc0,0xe2f0c8];
@@ -1860,7 +1861,7 @@ function cityPlace(){var b='',bd=1e9;CITY_PLACES.forEach(function(p){var d=Math.
    true size. Every mountain around you is real 3D from height data. It runs
    on the same free-roam code as Pokhara, with its own map (see ZONES). */
 var ZONES={
-  lakeside:{map:'pokhara/base',S0:2000,lat:28.2095,lng:83.9575,base:797,start:[-189,-172,0.02],road0:[330,-400],exit:[1905,900],north:[[102,500],[-22,1267]],title:['Pokhara','पोखरा'],
+  lakeside:{map:'pokhara/base',S0:2000,lat:28.2095,lng:83.9575,base:797,start:[-189,-172,0.02],open:[-619,-907,-0.03],road0:[330,-400],exit:[1905,900],north:[[102,500],[-22,1267]],title:['Pokhara','पोखरा'],
     places:[['Basundhara Park',705,-560],['Barahi Ghat',-120,-190],['Lakeside',-40,30],['Hallan Chowk',22,500],['Camping Chowk',60,640],['Khahare',90,980],['North Lakeside',0,1230],['Baidam',420,60],['Gaurighat',340,-420],
       ['Damside',830,-1330],['Fewa dam',1090,-1180],['Peace Pagoda',-1251,-938],['Khapaudi',-1700,1990],['Pame',-3000,2650],['Sarangkot',-870,3812],['Methlang',665,2125],['Zero Kilometer',1764,372],['Rastra Bank Chowk',1337,-968],['Birauta',1376,-1913],['Gharelu',1322,3999],['Dhungepani',-1661,-885],['Pumdikot',-2890,-1193],['Bhakunde',-3200,2800],['Majhe Pokhari',141,3824]]},
   sanctuary:{map:'sanctuary',S0:1000,lat:28.5306,lng:83.878,base:3500,start:[2660,-396,-1.5],road0:[2693,-400],exit:[36,-2],title:['Machhapuchhre Base Camp','3,700 m · Annapurna is just ahead'],
@@ -2225,7 +2226,7 @@ function buildWorld(chIdx){
   trail=null;if(ch.theme==='sunset')buildGlowTrail();
   if(ch.theme==='sunset')beacon.visible=beaconRing.visible=false; /* no gamey pillar at golden hour */
   if(ch.theme==='sunset')prepareDay();
-  if(ch.city&&tiled()){state.dx=CITY_START[0];state.s=CITY_START[1]+CITY_S0;settleTiles(330,TILE.ground);}
+  if(ch.city&&tiled()){var fs=firstSpot();state.dx=fs[0];state.s=fs[1]+CITY_S0;settleTiles(330,TILE.ground);}
   cullChunks(0);
 }
 function cullChunks(playerS){
@@ -4162,7 +4163,7 @@ function setAvatar(){
   $('jumpCap').textContent=cfg.jumpCap;
 }
 function resetRun(){
-  hideOffer();
+  hideOffer();endOpening();
   resetPlayerRecord(state.player);
   simEvents.length=0;
   if(PATH.ch.theme==='sunset'&&state.ride==='horse'){
@@ -4170,7 +4171,7 @@ function resetRun(){
     state.mounted=false;state.momoDone=state.momoHint=false;state.momoT=0;state.greets=0;villagers.forEach(function(v){v.greeted=false;v.namaste=0;});
     state.s=6;state.dx=-1.7;
     state.horseSpot={s:10.5,dx:1.9,rel:0};state.rideIn=0;
-    if(isTown()){state.mounted=true;state.dx=CITY_START[0];state.s=CITY_START[1]+CITY_S0;state.rel=CITY_START[2];state.rideIn=4.5;}
+    if(isTown()){var fs=firstSpot();state.mounted=true;state.dx=fs[0];state.s=fs[1]+CITY_S0;state.rel=fs[2];state.rideIn=ZONE.open?0:4.5;}
   }
   setMountUI();
   collectibles.forEach(function(c){c.taken=false;c.mesh.visible=true;});
@@ -4250,7 +4251,7 @@ function snapTitleCamera(){
   posAt(state.s,state.dx,_p);headingVec(_p2);
   var gy=groundY(state.s,state.dx);
   var rx=-_p2.tz,rz=_p2.tx;
-  camPos.set(_p.x-_p2.x*9.5-rx*5.2,gy+5.2,_p.z-_p2.z*9.5-rz*5.2);
+  camPos.set(_p.x-_p2.x*9.5-rx*5.2,gy+5.2,_p.z-_p2.z*9.5-rz*5.2);if(isCity())camPos.y=Math.max(camPos.y,groundH(camPos.x,camPos.z)+2.4);
   camTarget.set(_p.x+_p2.x*17,gy+0.4,_p.z+_p2.z*17);
   camera.position.copy(camPos);camera.lookAt(camTarget);
   placeSun(gy);
@@ -4303,7 +4304,7 @@ function showSunsetFront(){
 function resetHorse(){ /* arriving on foot, your horse stands beside you */
   state.horseSpot={s:state.s+2.2,dx:state.dx-0.4,rel:state.rel};
 }
-function startSunsetRide(){setHour(DAWN);startScene(5);}  /* the front button: before sunrise, free roam in Pokhara */
+function startSunsetRide(){setHour(OPENING.hours[0][1]);startScene(5,{opening:true});}  /* the front button: before sunrise, free roam in Pokhara */
 function mapFor(idx){var c=CHAPTERS[idx];return c.city?ZONES[c.zone||(c.alpine?'sanctuary':'lakeside')].map:'route';}
 function startScene(idx,opt){
   if(!MAPS[mapFor(idx)]){loadMap(mapFor(idx),function(){startScene(idx,opt);});return;}
@@ -4330,7 +4331,8 @@ function startScene(idx,opt){
   camPos.set(_p.x+Math.sin(state.camYaw)*11,groundY(state.s,isCity()?state.dx:0)+4.6,_p.z+Math.cos(state.camYaw)*11);
   if(opt.mission){state.mission.on=true;state.mounted=!!opt.mounted;if(isTown())resetHorse();else if(state.mounted)state.dx=0.9;if(state.mounted)state.rideIn=2.5;missionLook(false);}
   $('btnForward').classList.add('pulse');
-  if(isTown())showBanner(ZONE.title[0],ZONE.title[1]);
+  if(opt.opening&&isTown())startOpening();
+  else if(isTown())showBanner(ZONE.title[0],ZONE.title[1]);
   else if(!opt.mission)showBanner('Pokhara road','Walk up to your horse and press E to ride');
   setMountUI();
 }
@@ -4710,7 +4712,10 @@ btnGallop.addEventListener('click',function(){
   if(state.gallop)tone(440,0.18,'triangle',0.08,660);
 });
 var keyMap={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowDown:'rein',KeyS:'rein'};
+function skipOpening(){if(state.opening>0&&state.opening<OPENING.sec-0.8&&state.mode==='playing'){state.opening=0.001;return true;}return false;}
+window.addEventListener('pointerdown',skipOpening);
 window.addEventListener('keydown',function(e){
+  if(state.opening>0&&state.mode==='playing'&&!/^Key[FUPM]$|^Escape$/.test(e.code)){e.preventDefault();if(!e.repeat)skipOpening();return;}
   if(state.mode==='playing'&&state.mission.offer){
     if(e.code==='Enter'&&!e.repeat){e.preventDefault();answerMission(true);return;}
     if(e.code==='Escape'){e.preventDefault();answerMission(false);return;}
@@ -4854,9 +4859,32 @@ function headingVec(out){
   out.tx=p.tx;out.tz=p.tz;
   return out;
 }
+/* ---------- the first minute: dark, then the sun finds Fishtail, then the reins are yours ---------- */
+var OPENING={sec:17,hours:[[0,4.72],[4,5.1],[11,5.62],[17,5.9]]};
+function openingSim(dt){ /* simulation: time runs fast until sunrise */
+  var t=OPENING.sec-(state.opening-=dt),K=OPENING.hours,i=0;state.speed=0;
+  if(state.opening<=0||(t>1.2&&(input.forward||input.left||input.right||input.gallopKey))){state.opening=0;worldClock.hour=Math.max(worldClock.hour,5.5);emitSim('sunrise',{});return;}
+  while(i<K.length-2&&K[i+1][0]<=t)i++;
+  worldClock.hour=lerp(K[i][1],K[i+1][1],smooth(K[i][0],K[i+1][0],t)*.5+(t-K[i][0])/(K[i+1][0]-K[i][0])*.5);
+}
+function startOpening(){state.opening=OPENING.sec;worldClock.hour=OPENING.hours[0][1];document.body.classList.add('opening');showBanner(ZONE.title[0],ZONE.title[1]);
+  var d=$('dark');d.style.transition='none';d.style.opacity=1;void d.offsetWidth;d.style.transition='opacity 3.5s';d.style.opacity=0;openCam.set=false;}
+function endOpening(){state.opening=0;document.body.classList.remove('opening');}
+var openCam={set:false,p:new THREE.Vector3(),d:new THREE.Vector3(),e:new THREE.Vector3()};
+/* the camera waits high over the horse, looking at Fishtail, and comes down behind the rider as the light arrives */
+function openingCamera(gy){
+  var t=OPENING.sec-state.opening,k=smooth(3.5,OPENING.sec-1,t),a=-0.036;
+  openCam.p.set(_p.x+2.5,gy+9.5-t*.12,_p.z+15);openCam.d.set(Math.sin(a),0.085,-Math.cos(a));
+  openCam.e.copy(_look).sub(_desired).normalize();
+  camPos.copy(openCam.p).lerp(_desired,k);camPos.y=Math.max(camPos.y,groundH(camPos.x,camPos.z)+1.6);
+  openCam.d.lerp(openCam.e,k).normalize();camTarget.copy(camPos).addScaledVector(openCam.d,24);
+  camera.position.copy(camPos);camera.lookAt(camTarget);
+  var f=lerp(38,62,k);if(Math.abs(camera.fov-f)>.02){camera.fov=f;camera.updateProjectionMatrix();}
+}
 function updatePlaying(dt,t){
   var cfg=rideCfg(),ch=PATH.ch,plane=state.ride==='plane';
   state.time+=dt;
+  if(state.opening>0){openingSim(dt);return;}
   if(state.mission.offer){state.speed=0;return;}                 /* the mission card is open */
   missionSim(dt);if(state.mission.offer)return;
   var rideIn=state.rideIn>0&&!(input.forward||input.left||input.right||input.rein);
@@ -5049,6 +5077,7 @@ function handleSimEvents(){
       spawnParticles(p.x,groundY(e.s,e.dx)+0.4,p.z,12,0xcbb98a,1.7,2,0.7,4);
     }else if(e.type==='momoAhead'){
       showToast('Red Kettle on the left. Stop, get off and walk to the terrace.');
+    }else if(e.type==='sunrise'){endOpening();showToast('The path leads down to Lakeside');
     }else if(e.type==='tired'){btnGallop.classList.remove('on');showToast(state.ride==='horse'?'Your horse is out of breath. Go slowly for a moment.':'Fuel low. Slow down for a moment.');
     }else if(e.type==='rested')showToast(state.ride==='horse'?'Your horse is ready to gallop again':'Full speed again');
     else if(e.type==='tooLow')showToast('Too low! Climb!');
@@ -5234,6 +5263,7 @@ function updateCamera(dt,t){
     _desired.set(_p.x-_p2.x*9.5-rx2*(5.2+Math.sin(t*0.14)*0.9),gy+5.2+Math.sin(t*0.11)*0.3,
                  _p.z-_p2.z*9.5-rz2*(5.2+Math.sin(t*0.14)*0.9));
     _look.set(_p.x+_p2.x*17,gy+0.4,_p.z+_p2.z*17);
+    if(isCity())_desired.y=Math.max(_desired.y,groundH(_desired.x,_desired.z)+2.4);
     camPos.lerp(_desired,dt*2);
   }else if(state.mode==='won'){
     var ang=t*0.35;
@@ -5276,6 +5306,7 @@ function updateCamera(dt,t){
     if(isCity()){cityCamera(camPos,gy);camPos.y=Math.max(camPos.y,groundH(camPos.x,camPos.z)+1.3);}
     _look.set(_p.x-Math.sin(state.camYaw)*(PATH.ch.theme==='sunset'?12:9),gy+(isAlpine()?5.4:2.3),_p.z-Math.cos(state.camYaw)*(PATH.ch.theme==='sunset'?12:9));
   }
+  if(state.opening>0&&state.mode==='playing'){openingCamera(gy);placeSun(gy);return;}
   camera.position.copy(camPos);
   if(state.shake>0){
     state.shake-=dt;
@@ -5478,6 +5509,6 @@ function boot(){
 }
 loadMaps(['route','peaks','pokhara/base'],function(){
   useZone(CHAPTERS[5]);
-  loadMaps(filesNear(CITY_START[0],CITY_START[1],1000),boot);
+  loadMaps(filesNear(firstSpot()[0],firstSpot()[1],1000),boot);
 });
 })();
