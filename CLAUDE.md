@@ -1,0 +1,79 @@
+# Trekking in Nepal: notes for every new chat
+
+Read this first. It holds the vision, the rules, the plan and how the code works.
+Do one step, test it, commit it, show the owner a playable version, then go on.
+
+## The vision
+
+A free browser game set in Nepal, an open world in the spirit of GTA. You ride a horse, walk, meet people and take boats around Pokhara, then travel to Annapurna Base Camp (ABC). Warm, alive and familiar. Never gray, never gritty. Someone from Pokhara should recognise it. A small child should know where to go without reading.
+
+### The first minute
+You start on the horse, in the dark, above Fewa Lake. The sun turns Machhapuchhre (Fishtail) gold and you take control. After a minute of free riding, the game offers the mission to ABC. A glowing trail follows the real roads.
+
+### The story
+A momo seller sends you to a grandfather who never reached base camp. He gives you an old photo and a prayer flag. You ride to the trailhead, trek up, match the photo at ABC and tie the flag for him. The wind catches it.
+
+## The rules
+
+1. 60 frames a second on the owner's laptop. Under about 30, cut detail before adding anything.
+2. One step at a time: build, test, commit, show. Every working step is a saved version we can go back to.
+3. Keep the game state apart from the drawing code, so friends can join later. Simulation code never touches meshes, the page or sound.
+4. Made-up business names only. Check new ones against real places in Pokhara.
+5. Only art and sound we may use commercially. Nothing copied from other games or sites.
+6. Map data: OpenStreetMap (roads, buildings) with credit shown in the game; real height data for the land.
+7. Nepali lines are short, and the owner checks them before they count as final.
+8. Voices are made once and saved as sound files. Never call a voice service while the game runs. Friends recording lines on a phone may beat a computer voice.
+9. Cars you can drive and bikes come in step 9. Planes and VR stay hidden, not deleted.
+10. Never spend money or sign up for a service without asking.
+
+## The look and the life
+
+- Hills in rows: near ones dark green and sharp, each row behind paler and bluer. The haze has the colour of the sky at the horizon. Bright, sharp snow peaks behind it all, and they catch the sun first. Fishtail must be clearly recognisable.
+- Soft shadows, patchy blacktop, painted houses, overhead wires, Newari temples with tiered roofs and carved wood, prayer flags.
+- A full day lasts about 30 minutes.
+- People speaking short Nepali lines, dogs, cows, chickens, motorbikes, buses, birds, smoke. Nothing should stand still. Cafes and lights at night.
+- Hooves, bells, wind and music.
+
+## The map
+
+- Lives in its own files, cut into pieces. Only what is near the player is loaded.
+- The full-screen map shows all of Nepal. Everything outside the Pokhara and Annapurna region is locked and grayed out.
+- Horse, car and motorbike icons show where you left them.
+
+## The plan
+
+| Step | What | It is done when |
+| --- | --- | --- |
+| 0 | Check the code, list the problems | The owner has the list and the plan for step 1 |
+| 1 | Map files with real Pokhara, in pieces | You can ride from Lakeside to the Peace Pagoda with no stutter, and only nearby pieces are loaded |
+| 2 | The real route to base camp | The trail follows real roads and paths all the way |
+| 3 | Full-screen map of Nepal | It opens, zooms, shows your horse and grays out locked areas |
+| 4 | Mountains, haze and shadows | It looks deep at dawn, midday and sunset, and Fishtail is recognised at once |
+| 5 | Day and night, and the sunrise opening | The first minute plays as described above |
+| 6 | Streets, houses and temples | A person from Pokhara recognises Lakeside |
+| 7 | People, animals, traffic and sound | No view of Lakeside stands still or silent |
+| 8 | Boats on Fewa Lake | You can row to Tal Barahi and back; other boats move |
+| 9 | A car and a motorbike | Same key to get in and out. Roads only. A horse waits where the trail starts |
+| 10 | Chapter 1 of the story | Momo seller, grandfather, photo and flag play from start to finish |
+| 11 | Two friends riding together by link | Two computers see each other move smoothly |
+| 12 | Photo mode, phone controls, a private test | A friend plays on a phone without help |
+| 13 | The trek and the ending | You can walk the trail, match the photo and tie the flag |
+
+Step 13 also holds: waterfalls, big hills, stone steps, wooden and stone homestays, trekkers, tourists and locals walking both ways, chickens; homestays as save points (rest, eat dal bhat, the game saves, you wake to a new view); snow that starts to fall near the top; danger from Himalayan black bears and snow leopards (tigers do not live up there).
+
+## What exists today (version 8)
+
+- Step 1, partly: Lakeside at real size, 4,111 buildings, all inside one file.
+- Step 2, mostly: the full 86 km line, with three real stretches on the way: Nayapul to Birethanti, the Jhinu bridge to Chhomrong, and the Sanctuary up to ABC. A travel card covers the gaps.
+- Step 4, partly: real 3D peaks on the trek, a drawn range behind Pokhara.
+- Step 5, mostly: the 30 minute day, starting before sunrise.
+- Step 7, partly: wind, hooves, bells, water, birds, crickets, distant music. Few people, almost no animals or traffic.
+
+## How the code works
+
+- `index.html` is the whole game: three.js, map data and game code. Game code starts at `GAME CODE STARTS`.
+- Player record: `state` with s, dx, rel, speed, mounted, mission. `worldClock.hour` is the shared time. `updatePlaying` moves things and calls `emitSim`; `handleSimEvents` does sound and messages.
+- Real places use `ZONES` and `useZone`: s = metres north + S0, dx = metres east, rel = compass heading. `cityY(x,y)` is the ground height, `routeFrom` finds the way along streets.
+- `CHAPTERS`: 5 Pokhara, 7 Nayapul, 8 Chhomrong, 6 Sanctuary, 4 the short sunset ride. 0 to 3 are older rides. `STRETCHES` is the order of the mission.
+- Search for: `THE DAY`, `= SOUND =`, `THE REAL WAY TO BASE CAMP`, `POKHARA LAKESIDE`.
+- `tools/` makes the map data. `tests/` plays the game in a headless browser (paths at the top of each file need changing for your machine). A computer without a graphics card cannot measure real FPS: ask the owner for the number in the corner.
