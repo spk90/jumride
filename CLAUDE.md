@@ -61,9 +61,9 @@ A momo seller sends you to a grandfather who never reached base camp. He gives y
 
 Step 13 also holds: waterfalls, big hills, stone steps, wooden and stone homestays, trekkers, tourists and locals walking both ways, chickens; homestays as save points (rest, eat dal bhat, the game saves, you wake to a new view); snow that starts to fall near the top; danger from Himalayan black bears and snow leopards (tigers do not live up there).
 
-## What exists today (version 8)
+## What exists today (version 9)
 
-- Step 1, partly: Lakeside at real size, 4,111 buildings, all inside one file.
+- Step 1, done: Pokhara is 6.4 by 6.4 km at true size, with 25,688 houses and 316 km of roads and paths: the whole of Fewa Lake, Damside, the Peace Pagoda, Khapaudi, Pame and Sarangkot. It is cut into 64 map files and loaded near the player only.
 - Step 2, mostly: the full 86 km line, with three real stretches on the way: Nayapul to Birethanti, the Jhinu bridge to Chhomrong, and the Sanctuary up to ABC. A travel card covers the gaps.
 - Step 4, partly: real 3D peaks on the trek, a drawn range behind Pokhara.
 - Step 5, mostly: the 30 minute day, starting before sunrise.
@@ -71,9 +71,12 @@ Step 13 also holds: waterfalls, big hills, stone steps, wooden and stone homesta
 
 ## How the code works
 
-- `index.html` is the whole game: three.js, map data and game code. Game code starts at `GAME CODE STARTS`.
+- `index.html` holds the page and the styles. `js/game.js` is the game, `js/three.js` the 3D library. `maps/` holds the map files; each one calls `MAP(name, data)` and is loaded with a script tag, so the game also runs from a plain folder. There is no build step: edit the files and reload.
+- `tools/one_file.py` packs everything into one HTML file for people who want to double-click it.
 - Player record: `state` with s, dx, rel, speed, mounted, mission. `worldClock.hour` is the shared time. `updatePlaying` moves things and calls `emitSim`; `handleSimEvents` does sound and messages.
-- Real places use `ZONES` and `useZone`: s = metres north + S0, dx = metres east, rel = compass heading. `cityY(x,y)` is the ground height, `routeFrom` finds the way along streets.
+- Real places use `ZONES` and `useZone`: s = metres north + S0, dx = metres east, rel = compass heading. `cityY(x,y)` is the ground height, `routeFrom` finds the way along streets to the current goal, `setGoal(x,y)` changes the goal.
+- Pokhara is drawn in 400 m tiles. Search for `THE MAP IN PIECES`. `runTileJobs(3)` builds for at most about 3 ms in a frame; `TILE` holds the distances. Heights, streets and walls do not depend on what is drawn.
 - `CHAPTERS`: 5 Pokhara, 7 Nayapul, 8 Chhomrong, 6 Sanctuary, 4 the short sunset ride. 0 to 3 are older rides. `STRETCHES` is the order of the mission.
-- Search for: `THE DAY`, `= SOUND =`, `THE REAL WAY TO BASE CAMP`, `POKHARA LAKESIDE`.
-- `tools/` makes the map data. `tests/` plays the game in a headless browser (paths at the top of each file need changing for your machine). A computer without a graphics card cannot measure real FPS: ask the owner for the number in the corner.
+- Search for: `MAP FILES`, `THE DAY`, `= SOUND =`, `THE REAL WAY TO BASE CAMP`, `THE REAL POKHARA`.
+- `tools/pokhara.py` makes the Pokhara files, `tools/zone.py` the two valleys, from Overture Maps and Terrain Tiles downloads (`fetch_*.py`).
+- `tests/` plays the game in a headless browser (Playwright): `ride.js` the whole mission, `stream.js` long rides across the map with timings, `perf.js`, `look.js` pictures. A computer without a graphics card cannot measure real FPS: ask the owner for the number in the corner.
