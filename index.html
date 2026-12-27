@@ -16,8 +16,9 @@
     minute feeling right, then expand.
     You start STANDING beside the horse. NO auto-forward: nothing moves
     unless you hold W / Up arrow or the on-screen Forward button, and it
-    stops when you release. Walk ahead, press E or the "Ride on a horse"
-    button to mount, then ride the same way. Left/Right steer (heading
+    stops when you release. Walk up to the horse and press E (or the
+    Ride button) to mount; E again gets off, and the horse waits there.
+    E also eats at the Momo House, on foot only. See eAction(). Left/Right steer (heading
     stays where you put it), hold Shift to gallop, Space jumps, F toggles
     the FPS counter
     (top-right corner — it shows the real frame rate on your machine).
@@ -208,7 +209,7 @@
     border:1px solid rgba(244,239,228,.18);color:#ffe9c4;cursor:pointer;
     font:600 11.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
   #hud:not(.hidden) ~ #fps{top:calc(96px + env(safe-area-inset-top,0px))}
-  body.sunset #toast{top:auto!important;bottom:calc(226px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))!important}
+  body.sunset #toast{top:auto!important;bottom:calc(290px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))!important}
   #banner h2,#banner p{text-shadow:0 2px 14px rgba(20,10,20,.75)}
   @media (max-width:760px){body.sunset #banner{top:37%}}
   #mountBtn,#momoBtn{position:absolute;left:50%;transform:translateX(-50%);
@@ -364,7 +365,7 @@
     <p id="bannerSub"></p>
   </div>
   <canvas id="minimap" width="224" height="264"></canvas>
-  <button id="mountBtn" class="hidden">Ride on a horse</button>
+  <button id="mountBtn" class="hidden">Ride (E)</button>
   <button id="momoBtn" class="hidden">Stop for momos (E)</button>
   <div id="staminaWrap">
     <div class="lbl" id="staminaLbl">Horse stamina</div>
@@ -454,10 +455,10 @@
   <div class="card">
     <div class="route">Pokhara road · golden hour</div>
     <h1>Ride into the sunset</h1>
-    <p>You start on foot beside your horse. Walk ahead on the blacktop, then choose <b>Ride on a horse</b>. Machhapuchhre stands ahead of you. Follow the prayer flags west and stop at the Momo House above the river.</p>
+    <p>You start on foot beside your horse. Walk up to it and choose <b>Ride</b>. You can get off anywhere and the horse waits for you. Machhapuchhre stands ahead of you. Follow the prayer flags west and stop at the Momo House above the river.</p>
     <button class="primary" id="sunsetRideBtn">Start walking</button>
     <button class="primary ghost" id="sunsetMenuBtn">All rides &amp; chapters</button>
-    <p class="hint">Hold W / ↑ or the Forward button to walk and ride — release to stop · ← → steer · E to ride on a horse · Shift gallops · Space jumps · V changes view · N says namaste</p>
+    <p class="hint">Hold W / ↑ or the Forward button to walk and ride — release to stop · ← → steer · E gets on and off the horse · Shift gallops · Space jumps · V changes view · N says namaste</p>
   </div>
 </div>
 <div id="fps" title="Frames per second on this device — tap or press F to hide">-- fps</div>
@@ -7756,19 +7757,22 @@ function createPlayer(id,name){
   return {id:id,name:name,ride:'horse',
     s:8,dx:0,rel:0,speed:0,jumpY:0,jumpV:0,grounded:true,flyH:0,flyV:0,
     stamina:100,hearts:3,flags:0,time:0,checkpoint:0,invuln:0,slowTimer:0,
-    gallop:false,exhausted:false,mounted:true};
+    gallop:false,exhausted:false,mounted:true,
+    horseSpot:{s:9,dx:1.8,rel:0},hopT:0,wantOff:false};
 }
 function resetPlayerRecord(pl){
   pl.s=6;pl.dx=0;pl.rel=0;pl.speed=0;
   pl.jumpY=0;pl.jumpV=0;pl.grounded=true;pl.flyH=0;pl.flyV=0;
   pl.stamina=100;pl.hearts=3;pl.flags=0;pl.time=0;
   pl.checkpoint=0;pl.invuln=0;pl.slowTimer=0;pl.gallop=false;pl.exhausted=false;pl.mounted=true;
+  pl.horseSpot={s:9,dx:1.8,rel:0};pl.hopT=0;pl.wantOff=false;
   return pl;
 }
 function snapshotPlayer(pl){
   return {id:pl.id,ride:pl.ride,s:+pl.s.toFixed(2),dx:+pl.dx.toFixed(2),
     rel:+pl.rel.toFixed(3),speed:+pl.speed.toFixed(2),
-    checkpoint:pl.checkpoint,flags:pl.flags,mounted:pl.mounted};
+    checkpoint:pl.checkpoint,flags:pl.flags,mounted:pl.mounted,
+    horse:pl.mounted?null:{s:+pl.horseSpot.s.toFixed(2),dx:+pl.horseSpot.dx.toFixed(2),rel:+pl.horseSpot.rel.toFixed(3)}};
 }
 var players=[createPlayer('you','You')];
 var simEvents=[];
@@ -7779,9 +7783,9 @@ function emitSim(type,data){
 /* App/presentation state only: mode, chapter, camera. Sim fields delegate
    to the local player record so rendering always reads the record. */
 var state={mode:'title',chapter:4,ride:'horse',player:players[0],
-  gaitPhase:0,lastHoof:0,camYaw:0,shake:0,prevMode:'playing',horseSpot:{s:9,dx:1.8}};
+  gaitPhase:0,lastHoof:0,camYaw:0,shake:0,prevMode:'playing'};
 ['s','dx','rel','speed','jumpY','jumpV','grounded','flyH','flyV','stamina',
- 'hearts','flags','time','checkpoint','invuln','slowTimer','gallop','exhausted','mounted'
+ 'hearts','flags','time','checkpoint','invuln','slowTimer','gallop','exhausted','mounted','horseSpot','hopT','wantOff'
 ].forEach(function(k){
   Object.defineProperty(state,k,{
     get:function(){return state.player[k];},
@@ -7811,16 +7815,32 @@ function updateHearts(){
   heartsEl.textContent=h;
 }
 function rideCfg(){return RIDES[state.ride];}
-function setMountUI(){
-  var show=state.mode==='playing'&&PATH&&PATH.ch.theme==='sunset'&&!state.mounted;
-  $('mountBtn').classList.toggle('hidden',!show);
-  $('gallopCap').textContent=show?'Mount':rideCfg().fastCap;
-  $('staminaLbl').textContent=show?'Walking':rideCfg().stamLbl;
+/* what E does right now: one key, one clear meaning at a time */
+var HOP=0.45;
+function horseGap(){return Math.hypot(state.s-state.horseSpot.s,state.dx-state.horseSpot.dx);}
+function eAction(){
+  if(!isSunset()||state.mode!=='playing'||state.hopT>0)return '';
+  if(state.mounted)return 'off';
+  if(nearMomo())return 'momo';
+  return horseGap()<3.1?'on':'';
 }
-/* stop at the Momo House: come to a halt beside it and press E */
+function doE(){
+  var a=eAction();
+  if(a==='off'){state.wantOff=true;state.gallop=false;}   /* the horse is reined in first, then you hop off */
+  else if(a==='momo')eatMomo();
+  else if(a==='on')mountHorse();
+  else if(isSunset()&&state.mode==='playing'&&!state.mounted&&state.hopT<=0)showToast('Walk up to your horse to ride');
+}
+function setMountUI(){
+  var foot=isSunset()&&!state.mounted;
+  $('gallopCap').textContent=foot?'Run':rideCfg().fastCap;
+  $('reinCap').textContent=foot?'Back':rideCfg().slowCap;
+  $('staminaLbl').textContent=foot?'Walking':rideCfg().stamLbl;
+}
+/* stop at the Momo House, get off, walk to the terrace and press E */
 function nearMomo(){
-  return isSunset()&&state.mode==='playing'&&!state.momoDone&&state.speed<2.5&&state.dx<5.5
-    &&Math.abs(state.s-PATH.stops[2].s)<13;
+  return isSunset()&&state.mode==='playing'&&!state.mounted&&!state.momoDone&&state.dx<-2.4
+    &&Math.abs(state.s-PATH.stops[2].s)<11;
 }
 function eatMomo(){
   if(!nearMomo())return false;
@@ -7831,7 +7851,7 @@ function eatMomo(){
 function nearVillager(){
   if(!isSunset()||state.mode!=='playing')return null;
   for(var i=0;i<villagers.length;i++){var v=villagers[i];
-    if(!v.greeted&&v.s-state.s>-5&&v.s-state.s<20&&Math.abs(v.dx-state.dx)<16)return v;}
+    if(!v.greeted&&Math.abs(v.dx-state.dx)<16&&(state.mounted?(v.s-state.s>-5&&v.s-state.s<20):Math.abs(v.s-state.s)<8))return v;}
   return null;
 }
 function greet(){
@@ -7842,11 +7862,24 @@ function greet(){
 function toggleEyes(){state.eyes=!state.eyes;
   if(isSunset()&&state.mode==='playing')showToast(!state.mounted?'View changes once you are on the horse':(state.eyes?"Rider's eyes":'Behind the horse'));}
 function mountHorse(){
-  if(state.mode!=='playing'||state.mounted||PATH.ch.theme!=='sunset')return;
-  state.mounted=true;
-  state.s=state.horseSpot.s;state.dx=state.horseSpot.dx;
-  state.rel=0;state.speed=0;
+  if(eAction()!=='on')return;
+  var h=state.horseSpot;
+  state.hopFrom={s:state.s,dx:state.dx};
+  state.mounted=true;state.wantOff=false;state.hopT=HOP;
+  state.s=h.s;state.dx=h.dx;state.rel=h.rel;state.speed=0;state.gallop=false;
   emitSim('mount',{s:state.s,dx:state.dx});
+  setMountUI();
+}
+function spotFree(s,dx){
+  return dx>-5.6&&!colliders.some(function(c){return Math.hypot(c.s-s,c.dx-dx)<c.r+0.7;});
+}
+function dismountHorse(){
+  /* step down on the left, the side people really use; on the right if that side is blocked */
+  var side=[-1,1].filter(function(sd){return spotFree(state.s-sd*1.7*Math.sin(state.rel),state.dx+sd*1.7*Math.cos(state.rel));})[0]||1;
+  state.horseSpot={s:state.s,dx:state.dx,rel:state.rel};
+  state.s-=side*1.7*Math.sin(state.rel);state.dx+=side*1.7*Math.cos(state.rel);
+  state.mounted=false;state.wantOff=false;state.hopT=HOP;state.speed=0;state.gallop=false;
+  emitSim('dismount',{s:state.s,dx:state.dx});
   setMountUI();
 }
 function setAvatar(){
@@ -7869,7 +7902,7 @@ function resetRun(){
     /* standing start: person on foot, horse waiting ahead-right */
     state.mounted=false;state.momoDone=state.momoHint=false;state.momoT=0;state.greets=0;villagers.forEach(function(v){v.greeted=false;v.namaste=0;});
     state.s=6;state.dx=-1.7;
-    state.horseSpot={s:10.5,dx:1.9};state.horseV=0;
+    state.horseSpot={s:10.5,dx:1.9,rel:0};
   }
   setMountUI();
   collectibles.forEach(function(c){c.taken=false;c.mesh.visible=true;});
@@ -8017,7 +8050,7 @@ function startSunsetRide(){
   placeAvatar(0.016,0,true);
   posAt(state.s,state.dx,_p);
   camPos.set(_p.x+Math.sin(state.camYaw)*11,groundY(state.s,0)+4.6,_p.z+Math.cos(state.camYaw)*11);
-  showBanner('Pokhara road','Hold Forward to walk · then ride on a horse');
+  showBanner('Pokhara road','Walk up to your horse and press E to ride');
   setMountUI();
 }
 function showMapMenu(){
@@ -8159,8 +8192,8 @@ document.querySelectorAll('[data-chapter]').forEach(function(btn){
   });
 });
 $('sunsetRideBtn').addEventListener('click',startSunsetRide);
-$('mountBtn').addEventListener('click',function(){initAudio();mountHorse();});
-$('momoBtn').addEventListener('click',function(){initAudio();if(!eatMomo())greet();});
+$('mountBtn').addEventListener('click',function(){initAudio();doE();});
+$('momoBtn').addEventListener('click',function(){initAudio();greet();});
 $('viewBtn').addEventListener('click',toggleEyes);
 $('sunsetMenuBtn').addEventListener('click',showMapMenu);
 $('backSunsetBtn').addEventListener('click',showSunsetFront);
@@ -8279,7 +8312,6 @@ bindHold('btnJump',function(){input.jumpHeld=true;doJump();},function(){input.ju
 btnGallop.addEventListener('click',function(){
   initAudio();
   if(state.mode!=='playing')return;
-  if(PATH.ch.theme==='sunset'&&!state.mounted){mountHorse();return;}
   if(state.exhausted){showToast('Out of breath / fuel low — slow down to recover');return;}
   state.gallop=!state.gallop;
   btnGallop.classList.toggle('on',state.gallop);
@@ -8298,7 +8330,7 @@ window.addEventListener('keydown',function(e){
   if(e.code==='KeyF'){toggleFps();return;}
   if(e.code==='KeyV'){toggleEyes();return;}
   if(e.code==='KeyN'){initAudio();greet();return;}
-  if(e.code==='KeyE'){initAudio();if(!eatMomo())mountHorse();return;}
+  if(e.code==='KeyE'){if(e.repeat)return;initAudio();doE();return;}
   if(e.code==='KeyM'){if(state.mode==='map')closeMap();else openMap();return;}
   if(e.code==='KeyP'||e.code==='Escape'){
     if(state.mode==='map')closeMap();else togglePause();return;
@@ -8419,6 +8451,8 @@ function headingVec(out){
 function updatePlaying(dt,t){
   var cfg=rideCfg(),ch=PATH.ch,plane=state.ride==='plane';
   state.time+=dt;
+  if(state.hopT>0){state.hopT-=dt;state.speed=0;return;}      /* mid-hop: getting on or off */
+  if(state.wantOff&&state.grounded&&state.speed<1.2){dismountHorse();return;}
   var turn=(input.right?1:0)-(input.left?1:0);
   var sunsetScene=ch.theme==='sunset';
   var walking=sunsetScene&&!state.mounted;
@@ -8426,9 +8460,11 @@ function updatePlaying(dt,t){
     &&(!sunsetScene||input.forward);
   if(wantFast&&state.exhausted)wantFast=false;
   var turnRate=plane?0.55:(wantFast?1.05:1.45);
-  state.rel+=turn*turnRate*dt*clamp(state.speed/9,0.35,1);
+  state.rel+=walking?turn*2.5*dt:turn*turnRate*dt*clamp(state.speed/9,0.35,1);
   if(!turn&&!sunsetScene)state.rel=lerp(state.rel,0,dt*(plane?0.25:0.55)); /* sunset: heading stays where the player put it */
-  state.rel=clamp(state.rel,-1.15,1.15);
+  if(walking){ /* on foot you can turn right round */
+    if(state.rel>Math.PI)state.rel-=Math.PI*2;else if(state.rel<-Math.PI)state.rel+=Math.PI*2;
+  }else state.rel=clamp(state.rel,-1.15,1.15);
 
   if(wantFast&&state.speed>cfg.speed){
     state.stamina-=(plane?3.2:6.2)*dt;
@@ -8446,18 +8482,12 @@ function updatePlaying(dt,t){
   var target;
   if(sunsetScene){
     /* the rider decides: no forward input, no movement */
-    if(!input.forward)target=0;
-    else if(walking)target=input.gallopKey?4.4:2.7;
+    if(state.wantOff)target=0;
+    else if(walking)target=input.forward?(input.gallopKey||state.gallop?5.4:3):(input.rein?-1.7:0);
+    else if(!input.forward)target=0;
     else target=input.rein?cfg.slow:(wantFast?cfg.fast:cfg.speed);
   }else{
     target=input.rein&&!plane?cfg.slow:(wantFast?cfg.fast:cfg.speed);
-  }
-  if(walking){ /* the horse follows you on a loose rein */
-    var hs=state.horseSpot,gap=state.s+0.4-hs.s;
-    state.horseV=lerp(state.horseV||0,gap>0.25?clamp(gap*1.8,0,5.2):0,dt*4);
-    hs.s+=state.horseV*dt;
-    if(Math.abs(state.dx-hs.dx)<1.5&&Math.abs(state.s-hs.s)<2.4)hs.dx+=(state.dx<=hs.dx?1:-1)*dt*1.6;
-    hs.dx=clamp(hs.dx,-4,4);
   }
   if(state.slowTimer>0){target=Math.min(target,5);state.slowTimer-=dt;}
   if(!plane){
@@ -8466,14 +8496,19 @@ function updatePlaying(dt,t){
     var slope=(groundY(state.s+4,state.dx)-groundY(state.s-4,state.dx))/8;
     target*=clamp(1-slope*0.5,0.55,1.18);
   }
-  state.speed=lerp(state.speed,target,dt*(target>state.speed?(walking?2.4:0.8):(target===0?3.4:2.1)));
+  state.speed=lerp(state.speed,target,dt*(target>state.speed?(walking?6:0.8):(target===0?(walking?9:3.4):2.1)));
   state.s+=state.speed*Math.cos(state.rel)*dt;
   state.dx+=state.speed*Math.sin(state.rel)*dt;
   if(state.s<2)state.s=2;
   if(state.s>PATH.L+26)state.s=PATH.L+26;
   var bound=ch.bound;
-  if(state.dx>bound){state.dx=bound;state.rel=Math.min(state.rel,-0.08);}
-  if(state.dx<-bound){state.dx=-bound;state.rel=Math.max(state.rel,0.08);}
+  if(state.dx>bound){state.dx=bound;if(!walking)state.rel=Math.min(state.rel,-0.08);}
+  if(state.dx<-bound){state.dx=-bound;if(!walking)state.rel=Math.max(state.rel,0.08);}
+  if(walking){ /* you walk around the horse, not through it */
+    var hh=state.horseSpot,hds=state.s-hh.s,hdx=state.dx-hh.dx,ca=Math.cos(hh.rel),sa=Math.sin(hh.rel);
+    var al=clamp(hds*ca+hdx*sa,-1.1,1.1),ox=hds-al*ca,oy=hdx-al*sa,od=Math.hypot(ox,oy);
+    if(od<0.95&&od>0.001){state.s=hh.s+al*ca+ox/od*0.95;state.dx=hh.dx+al*sa+oy/od*0.95;}
+  }
 
   if(plane){
     var climb=(input.jumpHeld?13:0)-(input.rein?13:0);
@@ -8511,7 +8546,7 @@ function updatePlaying(dt,t){
     }
   }
   if(state.invuln>0)state.invuln-=dt;
-  if(state.momoT>0){state.momoT-=dt;state.stamina=100;state.exhausted=false;}
+  if(state.momoT>0&&state.mounted){state.momoT-=dt;state.stamina=100;state.exhausted=false;}
   if(sunsetScene&&!state.momoHint&&state.s>PATH.stops[2].s-42){state.momoHint=true;emitSim('momoAhead',{});}
 
   var avatarY=plane?baseY(state.s)+state.flyH:groundY(state.s,state.dx)+state.jumpY;
@@ -8599,7 +8634,9 @@ function handleSimEvents(){
       p=posAt(e.s,e.dx,{});
       spawnParticles(p.x,groundY(e.s,e.dx)+0.4,p.z,12,0xcbb98a,1.7,2,0.7,4);
     }else if(e.type==='momoAhead'){
-      showToast('Momo House on the left. Stop beside it for a plate.');
+      showToast('Momo House on the left. Stop, get off and walk to the terrace.');
+    }else if(e.type==='dismount'){
+      showToast('Your horse will wait here');thump(0.25);
     }else if(e.type==='namaste'){
       showToast('नमस्ते 🙏 Namaste! Greeted '+e.n+' of '+e.of);tone(523,0.35,'sine',0.1);tone(659,0.5,'sine',0.08,null,0.12);
     }else if(e.type==='momo'){
@@ -8621,9 +8658,12 @@ function updateHUD(dt){
   hudTimer-=dt;
   if(hudTimer>0)return;
   hudTimer=0.12;
-  var nm=nearMomo(),nv=!nm&&state.mounted&&nearVillager();
-  $('momoBtn').textContent=nm?'Eat momos (E)':'Namaste 🙏 (N)';$('momoBtn').classList.toggle('hidden',!nm&&!nv);
-  $('mountBtn').classList.toggle('hidden',nm||!(isSunset()&&!state.mounted));$('viewBtn').style.display=isSunset()?'':'none';
+  var ea=eAction(),nv=nearVillager(),slow=state.speed<4;
+  var lbl={off:slow&&state.s>14?'Get off (E)':'',momo:'Eat momos (E)',on:'Ride (E)'}[ea]||'';
+  if(lbl)$('mountBtn').textContent=lbl;
+  $('mountBtn').classList.toggle('hidden',!lbl);
+  $('momoBtn').textContent='Namaste 🙏 (N)';$('momoBtn').classList.toggle('hidden',!nv);$('momoBtn').style.marginBottom=lbl?'64px':'';
+  $('viewBtn').style.display=isSunset()?'':'none';
   altVal.textContent=fmtNum(altAt(state.s)+(state.ride==='plane'?state.flyH*9:0));
   placeVal.textContent=PATH.stops[state.checkpoint].name;
   timerVal.textContent=fmtTime(state.time);
@@ -8647,7 +8687,7 @@ function updateHUD(dt){
 function animateAvatar(dt,t){
   var speedF=clamp(state.speed/24,0,1),moving=state.speed>0.6;
   if(state.ride==='horse'){
-    var hsp=state.mounted?state.speed:(state.horseV||0); /* led by the rein when you walk */
+    var hsp=state.mounted?state.speed:0; /* the horse waits where you left it */
     var horseMoving=state.mounted?moving:hsp>0.3;
     if(horseMoving)state.gaitPhase+=dt*(3.2+hsp*0.58);
     var ph=state.gaitPhase;
@@ -8690,9 +8730,10 @@ function animateAvatar(dt,t){
     riderG.rotation.x=lerp(0.03,0.3,gallopBlend)*clamp(state.speed/13,0,1.15)+(state.grounded?0:-0.12);
     scarfTail.rotation.x=-speedF*0.85+Math.sin(t*9)*0.14*speedF;
     scarfTail.position.z=0.34+speedF*0.22;
-    riderG.visible=state.mounted&&!(state.eyes&&isSunset()&&state.mode!=='title'&&state.mode!=='won');
+    riderG.visible=state.mounted&&state.hopT<=0&&!(state.eyes&&isSunset()&&state.mode!=='title'&&state.mode!=='won');
     /* walking person animation */
-    var walkSwing=(!state.mounted&&state.speed>0.3)?Math.sin(t*7.2)*0.55:0;
+    var walkSwing=(!state.mounted&&Math.abs(state.speed)>0.3)?Math.sin(t*(state.speed>3.6?11:7.6))*(state.speed>3.6?0.8:0.55):0;
+    if(state.hopT>0){walkerLegL.rotation.x=0.5;walkerLegR.rotation.x=-0.5;walkSwing=0.5;}
     walkerLegL.rotation.x=walkSwing;
     walkerLegR.rotation.x=-walkSwing;
     walkerArmL.rotation.x=-walkSwing*0.8;
@@ -8710,17 +8751,29 @@ function animateAvatar(dt,t){
 }
 function placeAvatar(dt,t,snap){
   var standing=PATH.ch.theme==='sunset'&&state.ride==='horse'&&!state.mounted;
-  walkerG.visible=standing;
+  var hopping=isSunset()&&state.hopT>0&&state.mode==='playing';
+  walkerG.visible=standing||hopping;
+  if(hopping){ /* an arc between the ground beside the horse and the saddle */
+    var g0=state.mounted?state.hopFrom:state,h0=state.horseSpot,k=clamp(state.hopT/HOP,0,1);
+    if(state.mounted)k=1-k;                                /* k: 0 on the ground, 1 in the saddle */
+    var a0=posAt(g0.s,g0.dx,{}),b0=posAt(h0.s,h0.dx,{});
+    var ya=groundY(g0.s,g0.dx),yb=groundY(h0.s,h0.dx)+1.35;
+    walkerG.position.set(lerp(a0.x,b0.x,k),lerp(ya,yb,k)+Math.sin(k*Math.PI)*0.55,lerp(a0.z,b0.z,k));
+    headingVec(_p2);walkerG.rotation.y=Math.atan2(-_p2.x,-_p2.z);
+  }
   if(standing){
     /* person at the player record; horse waiting at horseSpot */
-    posAt(state.s,state.dx,_p);headingVec(_p2);
-    walkerG.position.set(_p.x,groundY(state.s,state.dx)+state.jumpY,_p.z);
-    walkerG.rotation.y=Math.atan2(-_p2.x,-_p2.z);
-    posAt(state.horseSpot.s,state.horseSpot.dx,_p);
-    var hp=sampleAt(state.horseSpot.s);
-    avatar.position.set(_p.x,groundY(state.horseSpot.s,state.horseSpot.dx),_p.z);
+    if(!hopping){
+      posAt(state.s,state.dx,_p);headingVec(_p2);
+      walkerG.position.set(_p.x,groundY(state.s,state.dx)+state.jumpY,_p.z);
+      walkerG.rotation.y=Math.atan2(-_p2.x,-_p2.z);
+    }
+    var hs2=state.horseSpot;
+    posAt(hs2.s,hs2.dx,_p);
+    var hp=sampleAt(hs2.s);
+    avatar.position.set(_p.x,groundY(hs2.s,hs2.dx),_p.z);
     avatar.rotation.order='YXZ';
-    avatar.rotation.y=Math.atan2(-hp.tx,-hp.tz);
+    avatar.rotation.y=Math.atan2(-hp.tx,-hp.tz)-hs2.rel;
     avatar.rotation.x=0;avatar.rotation.z=0;
     avatar.visible=true;
     return avatar.rotation.y;
