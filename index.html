@@ -58,6 +58,11 @@
     bakeStatic() merges small objects so the ride draws in far fewer steps.
     When adding props, use addProp()/placeSD() and they are merged for you.
 
+  STEP 5 (the day)
+    worldClock.hour drives the sky, light, water, peaks, windows and lamps.
+    Colours for each hour are in DAY_KEYS, search "THE DAY". DAY_MINUTES sets
+    how long a full day takes.
+
   STEP 4 (the mountains)
     From Pokhara the range is a light backdrop whose outline is real
     (RANGE_DATA, buildRange). On the trek, chapter index 6, the mountains are
@@ -210,7 +215,7 @@
   /* ---------- sunset front scene ---------- */
   #sunsetGlow{position:fixed;inset:0;pointer-events:none;z-index:2;opacity:0;transition:opacity .6s;
     background:radial-gradient(ellipse 90% 62% at 50% 38%,rgba(255,166,88,0) 46%,rgba(255,140,70,.07) 80%,rgba(120,50,60,.17) 100%)}
-  body.sunset #sunsetGlow{opacity:1}
+  body:not(.sunset) #sunsetGlow{opacity:0!important}
   body.sunset #hearts,body.sunset #minimap{display:none}
   #sunsetStart{z-index:15;align-items:flex-end;justify-content:flex-start;
     padding:18px;padding-bottom:calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
@@ -242,7 +247,7 @@
   .ctl.pulse{animation:goPulse 1.1s ease-in-out infinite}
   #fade{position:fixed;inset:0;background:#1a0e12;opacity:0;pointer-events:none;transition:opacity .42s;z-index:40}#fade.on{opacity:1}
   body.talking #controls,body.talking #staminaWrap,body.talking #toast,body.talking #mountBtn,body.talking #momoBtn,body.talking #banner,body.talking #abcBtn{display:none!important}
-  @media (max-width:760px){body.roam #objective,body.mission #objective{display:none}#goArrow{top:calc(104px + env(safe-area-inset-top,0px))}#abcBtn{top:calc(112px + env(safe-area-inset-top,0px))}}
+  @media (max-width:760px){body.roam #objective,body.mission #objective{display:none}#goArrow{left:27%;top:calc(108px + env(safe-area-inset-top,0px))}#abcBtn{top:calc(112px + env(safe-area-inset-top,0px))}}
   @media (prefers-reduced-motion:reduce){#offerYes,.ctl.pulse,#minimap.intro{animation:none}}
   #banner h2,#banner p{text-shadow:0 2px 14px rgba(20,10,20,.75)}
   @media (max-width:760px){body.sunset #banner{top:37%}}
@@ -500,7 +505,7 @@
 
 <div class="overlay" id="sunsetStart">
   <div class="card">
-    <div class="route">Pokhara · golden hour</div>
+    <div class="route">Pokhara · before sunrise</div>
     <h1>Ride into Pokhara</h1>
     <p>Explore Lakeside on your horse. When you are ready for the mountains, follow the glow.</p>
     <button class="primary" id="sunsetRideBtn">Start riding</button>
@@ -5332,19 +5337,21 @@ var SKY={fog:0xe9b08d,near:95,far:400};
 function rawCol(h){return new THREE.Color().setHex(h,THREE.LinearSRGBColorSpace);}
 var skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
   uniforms:{top:{value:rawCol(0x3d7fb8)},mid:{value:rawCol(0x9fcbe4)},bot:{value:rawCol(0xf2ddba)},
-    eve:{value:0},day:{value:0},sun:{value:new THREE.Vector3(0,0,-1)},cloud:{value:null},uT:{value:0}},
+    eve:{value:0},sun:{value:new THREE.Vector3(0,0,-1)},cloud:{value:null},uT:{value:0}},
   vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-  fragmentShader:'uniform vec3 top;uniform vec3 mid;uniform vec3 bot;uniform float eve;uniform float day;uniform vec3 sun;uniform sampler2D cloud;uniform float uT;varying vec3 vP;'
+  fragmentShader:'uniform vec3 top;uniform vec3 mid;uniform vec3 bot;uniform float eve;uniform vec3 sun;uniform sampler2D cloud;uniform float uT;varying vec3 vP;'
+   +'uniform vec3 fog;uniform vec3 lo0;uniform vec3 lo1;uniform vec3 md0;uniform vec3 md1;uniform vec3 dtop;uniform vec3 glow;uniform vec3 cloud0;uniform vec3 cloud1;uniform float stars;uniform vec3 moon;'
    +'void main(){vec3 d=normalize(vP);float h=d.y;vec3 c=h>0.10?mix(mid,top,smoothstep(0.10,0.45,h)):mix(bot,mid,smoothstep(-0.05,0.10,h));'
    +'if(eve>.5){float s=max(dot(d,sun),0.);float az=dot(normalize(d.xz),normalize(sun.xz))*.5+.5;'
-   +'vec3 lo=mix(vec3(.80,.62,.66),vec3(1.,.72,.44),az*az);vec3 md=mix(vec3(.55,.53,.70),vec3(.86,.62,.58),az*az);'
-   +'c=mix(bot,lo,smoothstep(-.02,.06,h));c=mix(c,md,smoothstep(.05,.27,h));c=mix(c,top,smoothstep(.2,.75,h));'
-   +'c+=vec3(.55,.30,.12)*pow(s,7.)*.26+vec3(.8,.62,.34)*pow(s,60.)*.34;'
-   +'c=mix(c,mix(vec3(.80,.86,.93),vec3(.45,.63,.86),smoothstep(.08,.6,h)),day*smoothstep(.03,.34,h)*(1.-.6*pow(s,5.)));'
+   +'c=mix(fog,mix(lo0,lo1,az*az),smoothstep(-.02,.06,h));c=mix(c,mix(md0,md1,az*az),smoothstep(.05,.27,h));c=mix(c,dtop,smoothstep(.2,.75,h));'
+   +'c+=glow*pow(s,7.)*.42+glow*pow(s,60.)*.6;'
+   +'if(stars>.01&&h>0.){vec3 g=d*150.;vec3 q=floor(g);float r=fract(sin(dot(q,vec3(12.99,78.23,37.72)))*43758.5);vec3 f=fract(g)-.5;'
+     +'c+=stars*step(.988,r)*smoothstep(.42,.05,length(f))*(.55+.45*sin(uT*2.+r*900.))*smoothstep(.02,.25,h)*vec3(.95,.96,1.);'
+     +'float m=dot(d,moon);c+=stars*(vec3(1.,.98,.90)*smoothstep(.99935,.9996,m)+vec3(.30,.36,.55)*pow(max(m,0.),180.)*.6);}'
    +'vec2 u=d.xz/(max(h,0.)+.16);u=vec2(u.x*.8+u.y*.35,u.y*.8-u.x*.35)*vec2(.10,.26)+vec2(uT*.0012,0.);'
    +'float n=texture2D(cloud,u).r*.62+texture2D(cloud,u*2.9+.3).r*.38;float k=smoothstep(.44,.66,n)*smoothstep(.03,.17,h);'
-   +'vec3 cc=mix(vec3(.62,.52,.66),vec3(1.,.70,.52),az*az*az);cc=mix(cc,vec3(1.,.86,.62),pow(s,10.));c=mix(c,cc,k*.85);'
-   +'c=mix(c,vec3(1.,.95,.80),smoothstep(.9989,.9993,s));c+=vec3(1.,.8,.5)*pow(s,900.)*.6;}'
+   +'vec3 cc=mix(cloud0,cloud1,.25+.75*az*az);cc+=glow*pow(s,10.)*.5;c=mix(c,cc,k*.8);'
+   +'float up=smoothstep(-.03,.02,sun.y);c=mix(c,vec3(1.,.96,.84),smoothstep(.9989,.9993,s)*up);c+=vec3(1.,.8,.5)*pow(s,900.)*.6*up;}'
    +'gl_FragColor=vec4(c,1.0);}'});
 var sky=new THREE.Mesh(new THREE.SphereGeometry(850,20,14),skyMat);sky.renderOrder=10;scene.add(sky); /* drawn last: only where nothing covers it */
 var hemi=new THREE.HemisphereLight(0xbfe0f2,0x6d7a52,0.95);scene.add(hemi);
@@ -5372,21 +5379,14 @@ var mistSprites=[],smokeSrc=null;
 function applyTheme(ch){
   var sunset=ch.theme==='sunset';
   document.body.classList.toggle('sunset',sunset);document.body.classList.toggle('city',!!ch.city);
+  houseMat=null;lampGlow=null;paintMats=[];
   sunSprite.visible=false; /* the sun is drawn in the sky itself */
   skyMat.uniforms.eve.value=0;
   if(!sunset){camera.near=0.1;camera.far=1500;camera.updateProjectionMatrix();sky.scale.setScalar(1);}
   if(sunset){
-    setSunFor(ch);skyMat.uniforms.day.value=ch.town?0.4:0;
-    skyMat.uniforms.eve.value=1;skyMat.uniforms.sun.value.copy(SUN_SKY);
-    skyMat.uniforms.top.value.setHex(0x465a8c,THREE.LinearSRGBColorSpace);
-    skyMat.uniforms.mid.value.setHex(0xd97a52,THREE.LinearSRGBColorSpace);
-    skyMat.uniforms.bot.value.setHex(SKY.fog,THREE.LinearSRGBColorSpace);
-    scene.fog.color.setHex(SKY.fog);scene.fog.near=SKY.near;scene.fog.far=SKY.far;
-    hemi.color.setHex(0xc9c4e6);hemi.groundColor.setHex(0x8a6a4c);hemi.intensity=ch.town?2.15:1.75;
-    sun.color.setHex(0xffa35c);sun.intensity=3.9;if(ch.town)sun.color.setHex(0xffc58c);sun.shadow.bias=-0.0015;
-    sun.shadow.normalBias=0.25;
-    fill.color.setHex(0xe6cfe0);fill.intensity=0.95;
-    renderer.toneMappingExposure=1.08;
+    setSunFor(ch);var U=skyMat.uniforms;U.eve.value=1;U.sun.value=SUN_SKY;U.dtop=DAY.top;U.stars=DAYN.stars;U.moon=DAYN.moon;
+    ['fog','lo0','lo1','md0','md1','glow','cloud0','cloud1'].forEach(function(f){U[f]=DAY[f];});
+    scene.fog.near=SKY.near;scene.fog.far=SKY.far;sun.shadow.bias=-0.0015;sun.shadow.normalBias=0.25;
   }else{
     skyMat.uniforms.top.value.setHex(0x3d7fb8,THREE.LinearSRGBColorSpace);
     skyMat.uniforms.mid.value.setHex(0x9fcbe4,THREE.LinearSRGBColorSpace);
@@ -5806,16 +5806,15 @@ function buildSunsetRiver(){
   var g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
   g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);
-  var m=new THREE.ShaderMaterial({uniforms:{uT:uTime,noise:{value:cloudNoise},sun:{value:SUN_SKY},
-      fogC:{value:new THREE.Color().setHex(SKY.fog,THREE.LinearSRGBColorSpace)}},
+  var m=new THREE.ShaderMaterial({uniforms:{uT:uTime,noise:{value:cloudNoise},sun:{value:SUN_SKY},fogC:DAY.fog,deep:DAY.water,wLo:DAY.wLo,wHi:DAY.wHi,sunC:DAY.sunC,moon:DAYN.moon,stars:DAYN.stars},
     vertexShader:'varying vec2 vU;varying vec3 vW;void main(){vU=uv;vW=(modelMatrix*vec4(position,1.0)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.0);}',
-    fragmentShader:'uniform float uT;uniform sampler2D noise;uniform vec3 sun;uniform vec3 fogC;varying vec2 vU;varying vec3 vW;void main(){'
+    fragmentShader:'uniform float uT;uniform sampler2D noise;uniform vec3 sun;uniform vec3 fogC;uniform vec3 deep;uniform vec3 wLo;uniform vec3 wHi;uniform vec3 sunC;uniform vec3 moon;uniform float stars;varying vec2 vU;varying vec3 vW;void main(){'
       +'vec2 u=vU*vec2(.5,.35);float a=texture2D(noise,u+vec2(uT*.01,uT*-.09)).r;float b=texture2D(noise,u*2.3+vec2(-uT*.015,uT*-.13)).r;'
       +'vec3 N=normalize(vec3((a-.5)*.5,1.0,(b-.5)*.5));vec3 V=normalize(vW-cameraPosition);vec3 R=reflect(V,N);'
       +'float f=pow(1.0-max(dot(-V,N),0.0),2.0);'
-      +'vec3 skyc=mix(vec3(.96,.70,.50),vec3(.52,.52,.68),smoothstep(.02,.5,R.y));'
-      +'vec3 c=mix(vec3(.24,.40,.42),skyc,.3+.65*f);c+=vec3(1.,.72,.42)*pow(max(dot(normalize(R),sun),0.),40.)*.9;'
-      +'c=mix(c,vec3(.95,.93,.9),smoothstep(.66,.8,a*.6+b*.5)*.5);'
+      +'vec3 skyc=mix(wLo,wHi,smoothstep(.02,.5,R.y));'
+      +'vec3 c=mix(deep,skyc,.3+.65*f);c+=sunC*(pow(max(dot(normalize(R),sun),0.),40.)*.9*smoothstep(-.03,.03,sun.y)+stars*pow(max(dot(normalize(R),moon),0.),60.)*.6);'
+      +'c=mix(c,mix(wLo,vec3(1.),.5),smoothstep(.66,.8,a*.6+b*.5)*.5);'
       +'float d=distance(vW,cameraPosition);gl_FragColor=vec4(mix(c,fogC,smoothstep('+SKY.near+'.,'+SKY.far+'.,d)),1.0);}'});
   world.add(new THREE.Mesh(g,m));
 }
@@ -5861,26 +5860,26 @@ function buildRange(){
   }
   var g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
-  var N=g.attributes.normal,sunV=dirFrom(SUN_AZ,14),
-    snowLit=new THREE.Color(0xffd2a4),snowMid=new THREE.Color(0xe39a90),snowSh=new THREE.Color(0x7f82b2),
-    rockLit=new THREE.Color(0xa0685c),rockSh=new THREE.Color(0x4a4b70),
-    fLit=new THREE.Color(0x8c8a5e),fSh=new THREE.Color(0x47586a),haze=new THREE.Color(SKY.fog),t=new THREE.Color(),q=new THREE.Color();
+  /* what each point is made of (snow, low forest, haze); the light on it is worked out as it is drawn */
+  var N=g.attributes.normal;
   for(i=0;i<A*Rn;i++){
-    k=i*3;var nx=N.array[k],ny=N.array[k+1],nz=N.array[k+2],y=pos[k+1];
-    if(ny<0){nx=-nx;ny=-ny;nz=-nz;}
-    var l=clamp((nx*sunV.x+ny*sunV.y+nz*sunV.z)*1.75-0.02,0,1);
+    k=i*3;var ny=N.array[k+1],y=pos[k+1];
+    if(ny<0){N.array[k]*=-1;N.array[k+1]*=-1;N.array[k+2]*=-1;ny=-ny;}
     var n2=fbm(pos[k]*0.05+7,pos[k+2]*0.05+7,2);
-    var snow=smooth(44,72,alt[i]+(n2-0.5)*30)*smooth(0.34,0.5,ny+(n2-0.5)*0.4+y*0.0009);
-    q.copy(snowSh).lerp(snowMid,smooth(0,0.45,l)).lerp(snowLit,smooth(0.35,0.95,l));
-    t.copy(rockSh).lerp(rockLit,l);
-    t.lerp(q,snow);
-    var low=1-smooth(22,52,alt[i]);
-    t.lerp(q.copy(fSh).lerp(fLit,l),low);
-    t.lerp(haze,clamp(0.84-smooth(-14,80,y)*0.76,0.08,0.9));
-    col[k]=t.r;col[k+1]=t.g;col[k+2]=t.b;
+    col[k]=smooth(44,72,alt[i]+(n2-0.5)*30)*smooth(0.34,0.5,ny+(n2-0.5)*0.4+y*0.0009);
+    col[k+1]=1-smooth(22,52,alt[i]);
+    col[k+2]=clamp(0.84-smooth(-14,80,y)*0.76,0.08,0.9);
   }
-  g.setAttribute('color',new THREE.BufferAttribute(col,3));
-  rangeMesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,fog:false,toneMapped:false,side:THREE.DoubleSide}));
+  g.setAttribute('kind',new THREE.BufferAttribute(col,3));
+  rangeMesh=new THREE.Mesh(g,new THREE.ShaderMaterial({side:THREE.DoubleSide,
+    uniforms:{fogC:DAY.fog,lit:DAY.snowLit,mid:DAY.snowMid,sh:DAY.snowSh,rs:DAYN.rs,line:DAYN.line},
+    vertexShader:'attribute vec3 kind;varying vec3 vK;varying vec3 vN;varying float vY;void main(){vK=kind;vN=normal;vY=position.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'uniform vec3 fogC;uniform vec3 lit;uniform vec3 mid;uniform vec3 sh;uniform vec3 rs;uniform float line;varying vec3 vK;varying vec3 vN;varying float vY;void main(){'
+      +'float ly=line*290.-40.;float up=smoothstep(ly-14.,ly+26.,vY);'                 /* at dawn the sun touches the summits first */
+      +'float l=clamp(dot(normalize(vN),rs)*1.75-.02,0.,1.)*up;'
+      +'vec3 snow=mix(mix(sh,mid,smoothstep(0.,.45,l)),lit,smoothstep(.35,.95,l));'
+      +'vec3 c=mix(sh*vec3(.58,.58,.63),lit*vec3(.60,.53,.55),l);c=mix(c,snow,vK.x);c=mix(c,mix(sh*vec3(.56,.68,.60),lit*vec3(.55,.66,.52),l),vK.y);'
+      +'gl_FragColor=vec4(mix(c,fogC,vK.z),1.);}'}));
   rangeMesh.frustumCulled=false;rangeMesh.renderOrder=5;if(isTown())rangeMesh.scale.setScalar(10);world.add(rangeMesh);
 }
 
@@ -6146,24 +6145,110 @@ function clop(vol){ /* hoof on asphalt */
    s runs north up Lakeside road; the lake is on the left (west). */
 function isTown(){return !!PATH&&!!PATH.ch.town;}
 var LAKE_Y=-1.75;
+/* ================= THE DAY =================
+   world.hour runs from 0 to 24. It is one shared record, apart from the
+   players, so friends will see the same sky. A full day takes DAY_MINUTES of
+   real time; the night passes faster than the day.
+   DAY_KEYS holds the look of the sky and light at certain hours, and every
+   moment in between is a blend of its two neighbours. */
+var DAY_MINUTES=30,NIGHT_SPEED=2.6,DAWN=5.2,GOLDEN=17.55;
+var worldClock={hour:DAWN};
+function hourRate(h){ /* game hours per real second */
+  var base=(15+9/NIGHT_SPEED)/(DAY_MINUTES*60);return h>=19.5||h<4.5?base*NIGHT_SPEED:base;
+}
+function tickDay(dt){worldClock.hour=(worldClock.hour+dt*hourRate(worldClock.hour))%24;}
+var DAY_FIELDS=['fog','lo0','lo1','md0','md1','top','glow','sunC','hemiS','hemiG','fill','cloud0','cloud1','snowLit','snowMid','snowSh','water','wLo','wHi'];
+/* numbers: sun, hemi and fill strength, exposure, stars, lamps, sunlight line on the peaks (0 lit to the foot, 1 dark), brightness of painted things */
+var DAY_KEYS=[
+ {h:0,   c:[0x232c4a,0x1f2948,0x28355a,0x131b38,0x182344,0x090f24,0x101828,0x9db6f0,0x5a70b4,0x2a2c44,0x5a6cae,0x1b2340,0x2a3558,0x5a6a9c,0x46548a,0x2c3764,0x0c1830,0x26345c,0x141d3c],n:[1.0,1.35,0.5,1.12,1,1,1,0.42]},
+ {h:4.3, c:[0x2a3452,0x26304f,0x364264,0x182142,0x202b50,0x0c1330,0x141c30,0x9db6f0,0x5f74b6,0x2c2e46,0x5f70b0,0x202948,0x303c60,0x5a6a9c,0x46548a,0x323e6c,0x0e1b34,0x2c3a62,0x182244],n:[0.9,1.35,0.5,1.12,1,1,1,0.42]},
+ {h:4.95,c:[0x59597e,0x545a86,0xb98088,0x38437a,0x5f5a8c,0x18244e,0x5a3428,0xffb090,0x7c86c4,0x3a3850,0x7a7cb8,0x3c4470,0x8a6c8c,0xb88a9c,0x8480b0,0x4a5690,0x1a2c4a,0x6a6890,0x2e3c70],n:[0.12,1.5,0.6,1.12,0.6,0.9,1,0.55]},
+ {h:5.45,c:[0x9a8198,0x7c7ca8,0xffa070,0x5a6aa4,0xc08a98,0x2c4280,0x9a5028,0xffa070,0x9a9cd4,0x5a4a50,0xb09cc0,0x6a6694,0xffa27c,0xffb255,0xe08a78,0x6a70a8,0x264460,0xd09a90,0x5a6ca4],n:[0.7,1.65,0.7,1.1,0.12,0.7,0.75,0.72]},
+ {h:6.0, c:[0xdcaa9a,0xa8a0c2,0xffb866,0x8498c8,0xe8aa96,0x456cac,0xa86030,0xff9c56,0xb8b8e0,0x7a6250,0xe0c0cc,0xa090b0,0xffb884,0xffc060,0xf09a70,0x8488b8,0x305868,0xf8c098,0x8098c4],n:[2.4,1.8,0.85,1.08,0,0.3,0.12,0.88]},
+ {h:7.0, c:[0xe8cdb2,0xbccbe0,0xffdca0,0x9cb8e0,0xdccfc8,0x4e84c4,0x80603c,0xffcc92,0xc8d2ec,0x8a7860,0xe8dcd8,0xc4c4d8,0xffe4c0,0xffe0b0,0xf0b898,0x90a0cc,0x346a78,0xf2dcc0,0x90b4dc],n:[3.3,2.0,0.95,1.05,0,0.05,0,0.96]},
+ {h:9.5, c:[0xcddfe9,0xb6d4ea,0xdce8ea,0x86b6e2,0xa0c6e6,0x3a7ac4,0x504838,0xffefd6,0xd4e6f8,0x94886e,0xdce8f0,0xd0dcea,0xffffff,0xffffff,0xdfe6f4,0x9cb4d8,0x2f7488,0xc4dcea,0x7cb0e0],n:[3.3,1.85,0.75,0.97,0,0,0,1]},
+ {h:13,  c:[0xd0e2ec,0xb8d8ee,0xdce8ec,0x84b8e6,0x9cc8ea,0x3476c4,0x484438,0xfff8ea,0xd8eaf8,0x988c70,0xdce8f0,0xd4e0ec,0xffffff,0xffffff,0xe4ebf6,0xa4bcdc,0x2c7890,0xc8e0ee,0x78b0e4],n:[3.4,1.8,0.7,0.95,0,0,0,1]},
+ {h:15.8,c:[0xe0d6c4,0xc0cee0,0xffe6b8,0x90b0d8,0xc4cad4,0x4078b8,0x70583c,0xffe0ac,0xd2dcec,0x94805e,0xe4dcd8,0xccccd8,0xfff0d4,0xffeccc,0xecc4a8,0x94a4cc,0x2f6a78,0xeed8bc,0x84a8d4],n:[3.6,1.95,0.8,1.0,0,0,0,1]},
+ {h:17.4,c:[0xeabb98,0xcaa2ae,0xffb870,0x8e93bc,0xdca294,0x4a6a9e,0x8c4c1e,0xffbe80,0xc9c4e6,0x8a6a4c,0xe6cfe0,0xa08aac,0xffb688,0xffd2a4,0xe39a90,0x7f82b2,0x295e66,0xf2c7a3,0x809ecc],n:[3.8,2.1,0.95,1.08,0,0.3,0,0.95]},
+ {h:18.3,c:[0xc08a92,0x8a7aa8,0xff9058,0x60639c,0xb87490,0x30427c,0xa04820,0xff8448,0xa29cd2,0x6a5250,0xc8a0b8,0x6e6090,0xff946c,0xff9a58,0xc87080,0x666a9e,0x24455a,0xd89484,0x606a9c],n:[1.8,1.75,0.8,1.1,0.06,0.75,0.35,0.78]},
+ {h:19.0,c:[0x5e5274,0x4c4c78,0xa05c6c,0x363e70,0x624a78,0x182450,0x502818,0xc08aa0,0x767cb8,0x3e3850,0x7e74a8,0x3c4068,0x906078,0x906488,0x6e6496,0x444e84,0x182a46,0x685e84,0x343e6c],n:[0.12,1.5,0.6,1.12,0.6,1,1,0.55]},
+ {h:19.8,c:[0x2a3252,0x262f4e,0x364062,0x182142,0x202b50,0x0c1330,0x141c30,0x9db6f0,0x5f74b6,0x2c2e46,0x5f70b0,0x202948,0x303c60,0x5a6a9c,0x46548a,0x323e6c,0x0e1b34,0x2c3a62,0x182244],n:[0.9,1.35,0.5,1.12,1,1,1,0.42]}
+];
+DAY_KEYS.forEach(function(k){k.v=k.c.map(rawCol);});
+/* the blend for this moment; the sky, water and peaks read these directly */
+var DAY={};DAY_FIELDS.forEach(function(f){DAY[f]={value:new THREE.Color()};});
+var DAYN={stars:{value:0},warm:{value:0},line:{value:0},moon:{value:new THREE.Vector3(0,1,0)},rs:{value:new THREE.Vector3(1,0,0)}},LAMP={value:0};
+var paintMats=[];                                   /* signs, flags: things the light does not reach by itself */
+function sunAt(h){var a=(h-6)/12;return [(97+a*166)*Math.PI/180,a>=0&&a<=1?58*Math.sin(a*Math.PI):a<0?a*95:(1-a)*95];}
+var _dc=new THREE.Color(),dayShown=-1;
+function applyDay(){
+  var h=worldClock.hour,i=0,K=DAY_KEYS;while(i<K.length-1&&K[i+1].h<=h)i++;
+  var a=K[i],b=K[(i+1)%K.length],bh=i===K.length-1?24:b.h,t=(h-a.h)/(bh-a.h),n=a.n.map(function(v,j){return lerp(v,b.n[j],t);});
+  DAY_FIELDS.forEach(function(f,j){DAY[f].value.copy(a.v[j]).lerp(b.v[j],t);});
+  var s=sunAt(h),night=h<4.95||h>=19;
+  SUN_SKY.copy(dirFrom(s[0],s[1]));
+  DAYN.moon.value.copy(dirFrom((h<12?232:148)*Math.PI/180,42));
+  /* shadows move in small steps, so they do not crawl */
+  var hs=Math.round(h*40)/40,sl=sunAt(hs);
+  if(night)SUN_LIGHT.copy(DAYN.moon.value);else SUN_LIGHT.copy(dirFrom(sl[0],Math.max(15,sl[1])));
+  DAYN.rs.value.copy(dirFrom(s[0],clamp(s[1],9,40)));
+  DAYN.stars.value=n[4];LAMP.value=n[5];DAYN.warm.value=smooth(5.2,5.5,h)*(1-smooth(6.3,7.3,h))+smooth(16.4,17.6,h)*(1-smooth(18.6,19,h));DAYN.line.value=n[6];
+  /* the same colours, for the parts three.js lights */
+  function set(c,f){c.copy(DAY[f].value).convertSRGBToLinear();}
+  set(sun.color,'sunC');sun.intensity=n[0];set(hemi.color,'hemiS');set(hemi.groundColor,'hemiG');hemi.intensity=n[1];set(fill.color,'fill');fill.intensity=n[2];
+  set(scene.fog.color,'fog');renderer.toneMappingExposure=n[3];
+  paintMats.forEach(function(p){p.m.color.copy(p.c).multiplyScalar(n[7]);if(p.lit)p.m.color.lerp(p.c,LAMP.value*0.6);});
+  if(houseMat)houseMat.emissiveIntensity=LAMP.value*1.15;
+  if(lampGlow)lampGlow.forEach(function(m){m.visible=LAMP.value>0.02;m.material.opacity=LAMP.value*m.userData.k;});
+  var w=smooth(5.2,5.8,h)*(1-smooth(6.6,7.6,h))+smooth(16,17.4,h)*(1-smooth(18.4,19,h));$('sunsetGlow').style.opacity=w.toFixed(2);
+}
+var houseMat=null,lampGlow=null,dayT=0;
+function dayFrame(dt){
+  if(!isSunset())return;
+  if(state.mode==='playing'&&!state.mission.offer)tickDay(dt);
+  dayT-=dt;if(dayT<=0||Math.abs(worldClock.hour-dayShown)>0.05){dayT=0.1;dayShown=worldClock.hour;applyDay();}
+}
+function setHour(h){worldClock.hour=h;dayT=0;if(isSunset())applyDay();}
+function clockText(){var h=worldClock.hour,m=Math.floor(h*12)*5,H=Math.floor(m/60),k=H%12||12;return (h>=5.8&&h<18.4?'☀ ':'☾ ')+k+':'+('0'+m%60).slice(-2)+(H<12?' am':' pm');}
+/* after a scene is built: find what glows, and what must dim at night */
+function prepareDay(){
+  paintMats=[];var seen=new Set();
+  world.traverse(function(o){var m=o.material;if(!m||Array.isArray(m)&&!m.length)return;(Array.isArray(m)?m:[m]).forEach(function(q){
+    if(q.isMeshBasicMaterial&&!q.transparent&&!seen.has(q)){seen.add(q);paintMats.push({m:q,c:q.color.clone(),lit:!!q.userData.lit});}});});
+  applyDay();
+}
+function softDot(){
+  var cv=document.createElement('canvas');cv.width=cv.height=64;var x=cv.getContext('2d'),g=x.createRadialGradient(32,32,1,32,32,32);
+  g.addColorStop(0,'rgba(255,226,160,1)');g.addColorStop(0.25,'rgba(255,196,110,.5)');g.addColorStop(1,'rgba(255,160,70,0)');x.fillStyle=g;x.fillRect(0,0,64,64);
+  var t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;return t;
+}
+function buildLamps(spots){ /* [[map x, map y, height]]: a light on each pole and a warm pool on the road below */
+  lampGlow=[];if(!spots.length)return;
+  var P=[],Q=[],U=[],I=[],tex=softDot();
+  spots.forEach(function(s){var y=cityY(s[0],s[1]);P.push(s[0],y+s[2],-(s[1]+CITY_S0));
+    var r=8,b=Q.length/3;[[-1,-1],[0,-1],[1,-1],[-1,0],[0,0],[1,0],[-1,1],[0,1],[1,1]].forEach(function(c){var X=s[0]+c[0]*r,Y=s[1]+c[1]*r;Q.push(X,cityY(X,Y)+0.24,-(Y+CITY_S0));U.push(c[0]/2+0.5,c[1]/2+0.5);});
+    [0,1,3,4].forEach(function(a){I.push(b+a,b+a+1,b+a+3,b+a+1,b+a+4,b+a+3);});});
+  var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));
+  var pt=new THREE.Points(g,new THREE.PointsMaterial({map:tex,size:3.2,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));pt.userData.k=1;
+  var h=new THREE.BufferGeometry();h.setAttribute('position',new THREE.Float32BufferAttribute(Q,3));h.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));h.setIndex(I);
+  var pool=new THREE.Mesh(h,new THREE.MeshBasicMaterial({map:softDot(),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-8}));pool.userData.k=0.55;pool.renderOrder=12;
+  [pt,pool].forEach(function(m){m.renderOrder=12;world.add(m);lampGlow.push(m);});
+}
 function setSunFor(ch){
-  var az=(ch.town?258:293)*Math.PI/180;
-  SUN_AZ=az;SUN_SKY.copy(dirFrom(az,ch.town?11:8.5));SUN_LIGHT.copy(dirFrom(az,ch.town?27:23));
-  SKY.fog=ch.alpine?0xd9b3a6:ch.town?0xeabb98:0xe9b08d;
   SKY.near=ch.alpine?500:ch.town?140:95;SKY.far=ch.alpine?26000:ch.town?5200:400;   /* the real map is seen for kilometres */
   camera.near=ch.town?0.25:0.1;camera.far=ch.alpine?17000:ch.town?8200:1500;camera.updateProjectionMatrix();sky.scale.setScalar(ch.alpine?19:ch.town?9.2:1);
 }
 function buildLake(g){
   riverMat=null;
-  var m=new THREE.ShaderMaterial({uniforms:{uT:uTime,noise:{value:cloudNoise},sun:{value:SUN_SKY},fogC:{value:rawCol(SKY.fog)}},
+  var m=new THREE.ShaderMaterial({uniforms:{uT:uTime,noise:{value:cloudNoise},sun:{value:SUN_SKY},fogC:DAY.fog,deep:DAY.water,wLo:DAY.wLo,wHi:DAY.wHi,sunC:DAY.sunC,moon:DAYN.moon,stars:DAYN.stars},
     vertexShader:'varying vec3 vW;void main(){vW=(modelMatrix*vec4(position,1.0)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.0);}',
-    fragmentShader:'uniform float uT;uniform sampler2D noise;uniform vec3 sun;uniform vec3 fogC;varying vec3 vW;void main(){'
+    fragmentShader:'uniform float uT;uniform sampler2D noise;uniform vec3 sun;uniform vec3 fogC;uniform vec3 deep;uniform vec3 wLo;uniform vec3 wHi;uniform vec3 sunC;uniform vec3 moon;uniform float stars;varying vec3 vW;void main(){'
       +'vec2 u=vW.xz*.045;float a=texture2D(noise,u+vec2(uT*.012,uT*.007)).r;float b=texture2D(noise,u*2.7+vec2(-uT*.017,uT*.013)).r;'
       +'float d=distance(vW,cameraPosition);float k=.30/(1.+d*.012);'
       +'vec3 N=normalize(vec3((a-.5)*k,1.0,(b-.5)*k));vec3 V=normalize(vW-cameraPosition);vec3 R=normalize(reflect(V,N));'
       +'float f=pow(1.0-max(dot(-V,N),0.0),3.0);'
-      +'vec3 skyc=mix(vec3(.95,.78,.64),vec3(.50,.62,.80),smoothstep(.02,.45,R.y));'
-      +'vec3 c=mix(vec3(.16,.37,.40),skyc,.22+.72*f);c+=vec3(1.,.80,.50)*pow(max(dot(R,sun),0.),70.)*1.1;'
+      +'vec3 skyc=mix(wLo,wHi,smoothstep(.02,.45,R.y));'
+      +'vec3 c=mix(deep,skyc,.22+.72*f);c+=sunC*(pow(max(dot(R,sun),0.),70.)*1.1*smoothstep(-.03,.03,sun.y)+stars*pow(max(dot(R,moon),0.),90.)*.7);'
       +'gl_FragColor=vec4(mix(c,fogC,smoothstep(200.,3600.,d)*.8),1.0);}'});
   var w=new THREE.Mesh(g,m);w.position.y=LAKE_Y;world.add(w);
 }
@@ -6192,7 +6277,7 @@ function buildSigns(){
       P.push(v.x,v.y,v.z);UV.push(c[2],c[3]);});
   });
   var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(UV,2));
-  world.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:signAtlas(),color:0xe6ddd2})));
+  world.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:signAtlas(),color:0xe6ddd2,userData:{lit:true}})));
 }
 var B3=new THREE.BoxGeometry(1,1,1);
 function box(g,c,x,y,z,sx,sy,sz,noCast){var o=new THREE.Mesh(B3.clone(),typeof c==='number'?mat(c):c);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=!noCast;g.add(o);return o;}
@@ -6393,11 +6478,20 @@ function gridTiles(a,kinds,nx,ny,x0,y0,g,q,T,skip,mat){
     var m=new THREE.Mesh(geo,mat);m.receiveShadow=true;world.add(m);
   }
 }
+function peakMaterial(){ /* real peaks: first light catches the summits while the valley is still dark */
+  var m=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true});
+  m.onBeforeCompile=function(s){s.uniforms.rs=DAYN.rs;s.uniforms.line=DAYN.line;s.uniforms.warm=DAYN.warm;s.uniforms.gold=DAY.snowLit;
+    s.vertexShader='varying vec3 vWP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWP=position;');
+    s.fragmentShader='varying vec3 vWP;uniform vec3 rs;uniform float line;uniform float warm;uniform vec3 gold;\n'+s.fragmentShader.replace('#include <opaque_fragment>',
+      'float ly=line*4200.+300.;float up=smoothstep(ly-250.,ly+350.,vWP.y);vec3 wn=normalize(cross(dFdx(vWP),dFdy(vWP)));float gl=max(dot(wn,rs),0.);'
+      +'outgoingLight=mix(outgoingLight,diffuseColor.rgb*pow(gold,vec3(2.4))*(.3+.95*gl),up*warm*.92*smoothstep(0.,.4,gl));\n#include <opaque_fragment>');};
+  return m;
+}
 function buildCityGround(){
   var C=loadCity(),D=CITY_DATA;if(!grainTex)grainTex=noiseTexture(256,150,300,true,8);
   var m=new THREE.MeshLambertMaterial({vertexColors:true,map:grainTex}),x1=D.x0+D.g*(D.nx-1),y1=D.y0+D.g*(D.ny-1);
   gridTiles(C.h,C.k,D.nx,D.ny,D.x0,D.y0,D.g,D.q||50,D.alpine?50:34,null,m);
-  gridTiles(C.ch,C.ck,D.cnx,D.cny,D.cx0,D.cy0,D.cg,D.cq||10,40,function(x,y){return x>=D.x0&&x<x1&&y>=D.y0&&y<y1;},D.alpine?new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true}):m);
+  gridTiles(C.ch,C.ck,D.cnx,D.cny,D.cx0,D.cy0,D.cg,D.cq||10,40,function(x,y){return x>=D.x0&&x<x1&&y>=D.y0&&y<y1;},D.alpine?peakMaterial():m);
 }
 /* ---- streets: ribbons laid on the ground ---- */
 function smoothLine(p,n){for(;n>0;n--){var o=[p[0]];for(var i=0;i<p.length-1;i++){var a=p[i],b=p[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1]),t=Math.min(0.25,5/Math.max(l,0.01));
@@ -6432,31 +6526,36 @@ function buildCityRoads(){
 /* ---- houses: real footprints, with fronts I designed ---- */
 function facadeTexture(){ /* 8 windows wide, 6 floors, then 2 rows of shops. 1 cell = 3 x 3 m */
   var cv=document.createElement('canvas');cv.width=cv.height=1024;var x=cv.getContext('2d'),r=mulberry32(31),i,j,k;
+  var ev=document.createElement('canvas');ev.width=ev.height=1024;var e=ev.getContext('2d');e.fillStyle='#000';e.fillRect(0,0,1024,1024); /* what shines at night */
   x.fillStyle='#f4efe6';x.fillRect(0,0,1024,1024);
   for(i=0;i<5200;i++){x.fillStyle=r()<0.5?'rgba(90,70,50,.05)':'rgba(255,255,255,.12)';x.fillRect(r()*1024,r()*1024,2+r()*10,2+r()*18);}
   for(j=2;j<8;j++){var Y=j*128;
     x.fillStyle='rgba(120,100,80,.34)';x.fillRect(0,Y+122,1024,6);x.fillStyle='rgba(255,255,255,.55)';x.fillRect(0,Y+116,1024,6);
-    for(i=0;i<8;i++){var X=i*128,t=(i+j*3)%5,lit=r()<0.2;
+    for(i=0;i<8;i++){var X=i*128,t=(i+j*3)%5,lit=r()<0.2;   /* lit: only after dark, see e */
       var w=t===3?84:58,h=t===4?92:62,wx=X+64-w/2,wy=Y+(t===4?22:26);
       x.fillStyle='rgba(60,40,30,.25)';x.fillRect(wx-6,wy+h+4,w+16,5);
       x.fillStyle=(i+j)%3?'#fbf7ee':'#7a4a30';x.fillRect(wx-6,wy-6,w+12,h+12);
-      var g=x.createLinearGradient(0,wy,0,wy+h);if(lit){g.addColorStop(0,'#ffd98a');g.addColorStop(1,'#e59a45');}else{g.addColorStop(0,'#a9bccb');g.addColorStop(1,'#61737f');}
+      var g=x.createLinearGradient(0,wy,0,wy+h);g.addColorStop(0,'#a9bccb');g.addColorStop(1,'#61737f');
       x.fillStyle=g;x.fillRect(wx,wy,w,h);
+      if(lit||(i*7+j*11)%9<3){var eg=e.createLinearGradient(0,wy,0,wy+h);eg.addColorStop(0,'#ffcf80');eg.addColorStop(1,'#d07c30');e.fillStyle=eg;e.fillRect(wx,wy,w,h);e.fillStyle='#000';e.fillRect(wx+w/2-2,wy,4,h);}
       x.fillStyle=(i+j)%3?'#f3ede2':'#6d4028';x.fillRect(wx+w/2-2,wy,4,h);if(t!==4)x.fillRect(wx,wy+h*0.32,w,3);
       if(t===1){x.strokeStyle='rgba(40,34,34,.75)';x.lineWidth=2;for(k=1;k<6;k++){x.beginPath();x.moveTo(wx+w*k/6,wy);x.lineTo(wx+w*k/6,wy+h);x.stroke();}}
       if(t===4){x.fillStyle='#5b6a74';for(k=0;k<9;k++)x.fillRect(wx-14+k*(w+28)/8.6,wy+h-30,3,34);x.fillRect(wx-16,wy+h-32,w+32,4);}
       if(r()<0.13){x.fillStyle=['#c74d3c','#3f7fb0','#e6b13e'][k%3];x.fillRect(wx-2,wy+h-24,20,26);x.fillStyle='#f2f0ea';x.fillRect(wx+20,wy+h-22,18,20);}
     }}
+  var night2=[];
   for(j=0;j<2;j++)for(i=0;i<8;i++){var X2=i*128,Y2=j*128,ty=(i*3+j*5)%4;
     x.fillStyle='#6b6157';x.fillRect(X2,Y2,128,128);
     if(ty===0){for(k=0;k<16;k++){x.fillStyle=k%2?'#4f7f92':'#5f90a3';x.fillRect(X2+8,Y2+22+k*6.4,112,6.4);}}  /* shutter down */
-    else{var g2=x.createLinearGradient(0,Y2+18,0,Y2+124);g2.addColorStop(0,'#ffdf9c');g2.addColorStop(1,'#8c5a34');x.fillStyle=g2;x.fillRect(X2+8,Y2+20,112,104);
+    else{var g2=x.createLinearGradient(0,Y2+18,0,Y2+124);g2.addColorStop(0,'#ffdf9c');g2.addColorStop(1,'#8c5a34');x.fillStyle=g2;x.fillRect(X2+8,Y2+20,112,104);if(ty)night2.push([X2+8,Y2+20]);
       if(ty===1)for(k=0;k<9;k++){x.fillStyle=['#b5273c','#e0a32e','#2f6f8f','#7a3b87','#3f8a57','#d8653a'][(k+i)%6];x.fillRect(X2+12+k*12,Y2+26,10,46+((k*37)%30));}
       if(ty===2)for(k=0;k<18;k++){x.fillStyle=['#c0392b','#f1c40f','#ecf0f1','#2e86ab','#58a55c'][(k*3+i)%5];x.fillRect(X2+14+(k%6)*17,Y2+44+((k/6)|0)*24,13,16);if(k%6===0){x.fillStyle='#5a3a26';x.fillRect(X2+10,Y2+61+((k/6)|0)*24,108,4);}}
       if(ty===3){x.fillStyle='#4a2f22';x.fillRect(X2+16,Y2+84,96,8);[30,62,94].forEach(function(q){x.fillRect(X2+q,Y2+92,5,32);});x.fillStyle='#fff4cf';[34,64,94].forEach(function(q){x.beginPath();x.arc(X2+q,Y2+38,7,0,7);x.fill();});}
     }
     x.fillStyle='rgba(30,22,18,.55)';x.fillRect(X2,Y2,8,128);x.fillRect(X2+120,Y2,8,128);x.fillStyle='#d8cdbb';x.fillRect(X2,Y2+4,128,15);}
-  var t2=new THREE.CanvasTexture(cv);t2.colorSpace=THREE.SRGBColorSpace;t2.wrapS=THREE.RepeatWrapping;t2.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t2;
+  var t2=new THREE.CanvasTexture(cv);t2.colorSpace=THREE.SRGBColorSpace;t2.wrapS=THREE.RepeatWrapping;t2.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  e.globalAlpha=0.75;night2.forEach(function(q){e.drawImage(cv,q[0],q[1],112,104,q[0],q[1],112,104);});
+  var t3=new THREE.CanvasTexture(ev);t3.colorSpace=THREE.SRGBColorSpace;t3.wrapS=THREE.RepeatWrapping;t2.night=t3;return t2;
 }
 var cityTanks=null;
 function buildHouses(){
@@ -6504,7 +6603,7 @@ function buildHouses(){
     tri.forEach(function(t){o.I.push(e0+t[0],e0+t[1],e0+t[2]);});
     if(b.f>1&&r()<0.55&&insideHouse(b.x,b.y)===b)tank.push([b.x,b.top,b.y]);
   });
-  var m=new THREE.MeshLambertMaterial({vertexColors:true,map:facadeTexture()});
+  var ft=facadeTexture(),m=houseMat=new THREE.MeshLambertMaterial({vertexColors:true,map:ft,emissive:0xffffff,emissiveMap:ft.night,emissiveIntensity:0});
   CITY.tiles=[];
   Object.keys(tiles).forEach(function(k){var g=new THREE.Mesh(geoOf(tiles[k]),m);g.castShadow=g.receiveShadow=true;world.add(g);
     var f=null;if(fine[k]){f=new THREE.Mesh(geoOf(fine[k]),m);f.castShadow=f.receiveShadow=true;world.add(f);}
@@ -6566,18 +6665,19 @@ function buildCityScene(){
   /* flags over the road */
   for(d=60;d<C.mainL-40;d+=rand(95,150))cityFlags(d,7.6);
   /* poles and the tangle of wires */
-  var wire=[],prev=null;
+  var wire=[],prev=null,lamps=[];
   for(d=14;d<C.mainL;d+=28){
     var q=mainAt(d,6),ok=!insideHouse(q.dx,q.s-CITY_S0);
     if(!ok){q=mainAt(d,-6);ok=!insideHouse(q.dx,q.s-CITY_S0);}
     if(!ok){prev=null;continue;}
     var g=new THREE.Group();box(g,0x8d8a84,0,3.9,0,0.24,8.2,0.24);box(g,0x6a5a48,0,7.3,0,1.9,0.14,0.14);if(i++%2)box(g,0x4c4f52,0.35,6.1,0.1,0.5,0.7,0.4);
-    g.position.set(q.dx,groundY(q.s,q.dx),-q.s);g.rotation.y=-q.h;addProp(g,q.s);colliders.push({s:q.s,dx:q.dx,r:0.25});C.taken.push([q.dx,q.s,0.6]);
+    g.position.set(q.dx,groundY(q.s,q.dx),-q.s);g.rotation.y=-q.h;addProp(g,q.s);colliders.push({s:q.s,dx:q.dx,r:0.25});C.taken.push([q.dx,q.s,0.6]);lamps.push([q.dx,q.s-CITY_S0,6.7]);
     var top=g.position.y+7.35;
     if(prev)for(var w=0;w<5;w++)for(var j=0;j<8;j++)[j/8,(j+1)/8].forEach(function(t){var o=(w-2)*0.4;
       wire.push(lerp(prev[0],q.dx,t)+Math.cos(q.h)*o,lerp(prev[2],top,t)-(w===4?0.9:0)-Math.sin(t*Math.PI)*(0.5+w*0.18),-lerp(prev[1],q.s,t)+Math.sin(q.h)*o);});
     prev=[q.dx,q.s,top];
   }
+  lamps.push([-189,-120,3.2],[-196,-40,3.2]);buildLamps(lamps);
   var wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(wire,3));world.add(new THREE.LineSegments(wg,new THREE.LineBasicMaterial({color:0x2c2a2c})));
   /* the momo stall */
   var st=new THREE.Group();box(st,0x8c2b21,0,0.55,0,3,1.1,1.1);box(st,0xd8c49a,0,1.13,0,3.2,0.1,1.3);
@@ -6759,6 +6859,7 @@ function buildSanctuary(){
   plant(rockGeo(),rocks,0.45,1.1,[0xffffff,0xe8dfd4,0xcfcad2],true,0.1,150);
   plant(rockGeo(),big,2,3.6,[0xffffff,0xe8dfd4,0xcfcad2],true,0.15,330);
   plant(bladesGeo(11,0.5,0.8,0x8a7a3c,0xd0b566),gr,0.7,1.3,[0xffffff,0xf4e0b0],false,0,75);
+  buildLamps(C.houses.map(function(b){return [b.p[0][0]+0.3,b.p[0][1]+0.3,2.6];}));
   C.farSeg=[];buildCityMap();
 }
 
@@ -6825,6 +6926,7 @@ function missionLook(intro){
 }
 var arrowAng=0,arrowEl=null;
 function missionFrame(dt){
+  $('goArrow').style.visibility=state.mode==='playing'?'':'hidden';
   if(!isSunset())return;
   if(input.forward)$('btnForward').classList.remove('pulse');
   if(state.mission.on)beacon.material.opacity=0.3+Math.sin(uTime.value*2.6)*0.07;
@@ -6860,7 +6962,7 @@ function disposeWorld(){
   world.traverse(function(o){
     if(o.geometry)o.geometry.dispose();
     if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(function(m){
-      if(m.map)m.map.dispose();m.dispose();});}
+      if(m.map)m.map.dispose();if(m.emissiveMap)m.emissiveMap.dispose();m.dispose();});}
   });
   scene.remove(world);world=null;
 }
@@ -6898,6 +7000,7 @@ function buildWorld(chIdx){
   beaconRing.rotation.x=Math.PI/2;world.add(beaconRing);
   trail=null;if(ch.theme==='sunset')buildGlowTrail();
   if(ch.theme==='sunset')beacon.visible=beaconRing.visible=false; /* no gamey pillar at golden hour */
+  if(ch.theme==='sunset')prepareDay();
   cullChunks(0);
 }
 function cullChunks(playerS){
@@ -8820,7 +8923,7 @@ function placeSun(gy){
 }
 function showSunsetFront(){
   state.ride='horse';setAvatar();
-  state.chapter=5;
+  state.chapter=5;setHour(DAWN+0.25);
   if(!PATH||PATH.ch!==CHAPTERS[5]){
     buildWorld(5);setAvatar();
   }
@@ -8841,12 +8944,12 @@ function showSunsetFront(){
 function resetHorse(){ /* arriving on foot, your horse stands beside you */
   state.horseSpot={s:state.s+2.2,dx:state.dx-0.4,rel:state.rel};
 }
-function startSunsetRide(){startScene(5);}  /* the front button: free roam in Pokhara */
+function startSunsetRide(){setHour(DAWN);startScene(5);}  /* the front button: before sunrise, free roam in Pokhara */
 function startScene(idx,opt){
   opt=opt||{};
   initAudio();
   state.ride='horse';setAvatar();
-  state.chapter=idx;
+  state.chapter=idx;toast.classList.remove('show');
   if(!PATH||PATH.ch!==CHAPTERS[idx]){
     buildWorld(idx);setAvatar();
   }
@@ -9010,7 +9113,7 @@ document.querySelectorAll('[data-chapter]').forEach(function(btn){
   });
 });
 $('sunsetRideBtn').addEventListener('click',startSunsetRide);
-$('sunsetOnlyBtn').addEventListener('click',function(){startScene(4);});
+$('sunsetOnlyBtn').addEventListener('click',function(){setHour(GOLDEN);startScene(4);});
 $('mountBtn').addEventListener('click',function(){initAudio();doE();});
 $('momoBtn').addEventListener('click',function(){initAudio();greet();});
 $('viewBtn').addEventListener('click',toggleEyes);
@@ -9027,7 +9130,7 @@ $('nextBtn').addEventListener('click',function(){
   else if(state.chapter===1)askChapter(2);
   else if(state.chapter===3){state.ride='horse';refreshMenu();askChapter(2);}
 });
-$('againBtn').addEventListener('click',function(){if((state.chapter===4||state.chapter===6)&&state.mission.on)startScene(5);else if(state.chapter>=4)startScene(state.chapter);else startChapter(state.chapter);});
+$('againBtn').addEventListener('click',function(){if((state.chapter===4||state.chapter===6)&&state.mission.on)startSunsetRide();else if(state.chapter>=4)startScene(state.chapter);else startChapter(state.chapter);});
 $('endMapBtn').addEventListener('click',showMapMenu);
 $('pauseMapBtn').addEventListener('click',showMapMenu);
 $('restartBtn').addEventListener('click',function(){if(state.chapter>=4)startScene(state.chapter);else startChapter(state.chapter);});
@@ -9448,7 +9551,7 @@ function handleSimEvents(){
       });
       updateBeacon();
     }else if(e.type==='win'){
-      if(state.chapter===4&&state.mission.on){simEvents.length=0;var mw=state.mounted;fadeTo(function(){startScene(6,{mission:true,mounted:mw});});return;}
+      if(state.chapter===4&&state.mission.on){simEvents.length=0;var mw=state.mounted;fadeTo(function(){setHour(DAWN);startScene(6,{mission:true,mounted:mw});});return;}
       winGame();
     }else if(e.type==='stumble'){
       updateHearts();
@@ -9517,7 +9620,7 @@ function updateHUD(dt){
   $('viewBtn').style.display=isSunset()?'':'none';
   altVal.textContent=fmtNum(altAt(state.s)+(state.ride==='plane'?state.flyH*9:0));
   placeVal.textContent=isCity()?cityPlace():PATH.stops[state.checkpoint].name;
-  timerVal.textContent=fmtTime(state.time);
+  timerVal.textContent=isSunset()?clockText():fmtTime(state.time);
   progressFill.style.width=(clamp(state.s/PATH.L,0,1)*100)+'%';
   var dots=progressWrap.querySelectorAll('.cpDot');
   dots.forEach(function(d,i){d.classList.toggle('done',i<=state.checkpoint);});
@@ -9526,7 +9629,7 @@ function updateHUD(dt){
     var fracLeft=clamp((next.s-state.s)/PATH.L,0,1);
     var km=fracLeft*PATH.realKm;
     objDist.textContent=PATH.ch.theme==='sunset'
-      ?(next.s-state.s>1?Math.round(next.s-state.s)+' m of road · golden hour':'golden hour')
+      ?(next.s-state.s>1?Math.round(next.s-state.s)+' m of road':'almost there')
       :(km>=1?km.toFixed(1)+' km':Math.round(km*1000)+' m')
       +' on the real map · follow the golden beacon';
   }
@@ -9875,6 +9978,7 @@ function frame(){
           8,FLAG_COLORS[Math.floor(rng()*5)],2,2.4,1.4,4);
       }
     }else state.speed=lerp(state.speed,0,dt*3);
+    dayFrame(dt);
     missionFrame(dt);
     animateAvatar(dt,t);
     placeAvatar(dt,t,false);
