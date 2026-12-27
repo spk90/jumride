@@ -566,7 +566,7 @@ function buildSunsetTerrain(){
 }
 
 /* ---------- the road: one painted texture, no smeared vertex colours ---------- */
-function roadTexture(){ /* 36 m of road before it repeats, so patches do not look stamped */
+function roadTexture(lane){ /* 36 m of road before it repeats, so patches do not look stamped */
   var W=512,H=2048,cv=document.createElement('canvas');cv.width=W;cv.height=H;
   var x=cv.getContext('2d'),r=mulberry32(9),i,k;
   var U=function(m){return (m+5.7)/11.4*W;},M=W/11.4,V=H/36;      /* pixels per metre across / along */
@@ -575,16 +575,17 @@ function roadTexture(){ /* 36 m of road before it repeats, so patches do not loo
   x.fillStyle='#8d7a5c';x.fillRect(0,0,W,H);                    /* dusty shoulder */
   for(i=0;i<9000;i++){x.fillStyle=r()<0.5?'rgba(60,48,34,.35)':'rgba(214,196,160,.35)';
     var e=r()<0.5?r()*U(-4.4):W-r()*U(-4.4);x.fillRect(e,r()*H,1+r()*4,1+r()*4);}
-  x.fillStyle='#5c5a57';x.fillRect(U(-4.7),0,9.4*M,H);
+  x.fillStyle=lane?'#68645f':'#5c5a57';x.fillRect(U(-4.7),0,9.4*M,H);
   for(i=0;i<52000;i++){var g=60+r()*62|0;x.fillStyle='rgba('+g+','+g+','+(g+3)+',.42)';
     x.fillRect(U(-4.7)+r()*9.4*M,r()*H,1+r()*2,1+r()*2);}
   [-2.5,2.5].forEach(function(m){                                /* worn wheel tracks */
     var gr=x.createLinearGradient(U(m-1.3),0,U(m+1.3),0);
     gr.addColorStop(0,'rgba(30,30,34,0)');gr.addColorStop(.5,'rgba(30,30,34,.3)');gr.addColorStop(1,'rgba(30,30,34,0)');
     x.fillStyle=gr;x.fillRect(U(m-1.3),0,2.6*M,H);});
-  x.fillStyle='rgba(238,232,216,.88)';
+  if(!lane){x.fillStyle='rgba(238,232,216,.88)';
   x.fillRect(U(-4.32),0,0.14*M,H);x.fillRect(U(4.18),0,0.14*M,H);
-  x.fillStyle='rgba(240,196,74,.95)';for(k=0;k<4;k++)x.fillRect(U(-0.085),(k+0.2)*H/4,0.17*M,H/4*0.38);
+  x.fillStyle='rgba(240,196,74,.95)';for(k=0;k<4;k++)x.fillRect(U(-0.085),(k+0.2)*H/4,0.17*M,H/4*0.38);}
+  else for(i=0;i<70;i++)blob(r()<0.5?U(-4.9+r()*0.7):U(4.9-r()*0.7),r()*H,(0.3+r()*0.6)*M,(0.4+r()*1.1)*V,'rgba(141,122,92,.95)'); /* edges eaten away */
   [[-2.6,4,1.5,2.4],[1.9,10.5,1.1,1.5],[-1.0,17,1.5,1.2],[3.0,22,1.0,3.0],[-3.1,27,0.9,1.4],[0.9,32.5,1.7,1.1]].forEach(function(q){
     x.fillStyle='rgba(40,38,40,.42)';                            /* tar repairs, laid over the paint */
     x.beginPath();var w=q[2]*M,h=q[3]*V,cx=U(q[0]),cy=q[1]*V;
@@ -1104,12 +1105,19 @@ function cityPath(ch){
     return {name:st.name,lat:st.lat,lng:st.lng,alt:st.alt,sub:st.sub,s:(st.lat-ZONE.lat)*110830+CITY_S0};})};
 }
 /* one house: its outline, its walls to bump into, its shop door */
+function shopSide(p,cx,cy){ /* a house beside a blacktop street opens a shop towards it */
+  var g=nearestStreet(cx,cy);if(g.g[3]>1||g.d>22||(Math.abs(Math.round(cx*7+cy*3))%10)>(g.g[3]?4:7))return -1;
+  var best=-1,bd=1e9;for(var i=0;i<p.length;i++){var a=p[i],b=p[(i+1)%p.length],ex=b[0]-a[0],ey=b[1]-a[1],l=Math.hypot(ex,ey);if(l<3)continue;
+    var mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,q=nearestStreet(mx,my),vx=q.x-mx,vy=q.y-my,m=Math.hypot(vx,vy)||1;
+    if(q.g[3]<2&&m<(q.g[3]?8:13)&&(vx*ey-vy*ex)/l/m>0.6&&m-l*0.15<bd){bd=m-l*0.15;best=i;}}
+  return best;
+}
 function addHouse(r,tile){
   var C=CITY,x=r[2],y=r[3],p=[[x/4,y/4]],i,lo=1e9,hi=-1e9,cx=0,cy=0;
   for(i=4;i<r.length;i+=2){x+=r[i];y+=r[i+1];p.push([x/4,y/4]);}
   p.forEach(function(q){var g=cityY(q[0],q[1]);lo=Math.min(lo,g);hi=Math.max(hi,g);cx+=q[0]/p.length;cy+=q[1]/p.length;});
-  var fl=Math.min(6,r[0]),base=lerp(lo,hi,0.5),b={p:p,f:fl,front:r[1],lo:lo-0.5,base:base,top:base+fl*3+0.45,x:cx,y:cy,tile:tile};
-  if(r[1]>=0){var a=p[r[1]],d=p[(r[1]+1)%p.length],l=Math.hypot(d[0]-a[0],d[1]-a[1])||1;b.nr=[(d[1]-a[1])/l,-(d[0]-a[0])/l];b.door=[(a[0]+d[0])/2+b.nr[0]*1.6,(a[1]+d[1])/2+b.nr[1]*1.6];C.shops.push(b);}
+  var fl=Math.min(6,r[0]),base=lerp(lo,hi,0.5),b={p:p,f:fl,front:r[1]<0&&tile&&p.length<9?shopSide(p,cx,cy):r[1],lo:lo-0.5,base:base,top:base+fl*3+0.45,x:cx,y:cy,tile:tile};
+  if(b.front>=0){var a=p[b.front],d=p[(b.front+1)%p.length],l=Math.hypot(d[0]-a[0],d[1]-a[1])||1;b.nr=[(d[1]-a[1])/l,-(d[0]-a[0])/l];b.door=[(a[0]+d[0])/2+b.nr[0]*1.6,(a[1]+d[1])/2+b.nr[1]*1.6];C.shops.push(b);}
   C.houses.push(b);addWalls(b,p);return b;
 }
 function addWalls(b,p){
@@ -1382,6 +1390,8 @@ function housePart(b,r,o,fineOf,sq,tank){
     o.P.push(a[0],y0a,-(a[1]+CITY_S0),b[0],y0b,-(b[1]+CITY_S0),b[0],y1b,-(b[1]+CITY_S0),a[0],y1a,-(a[1]+CITY_S0));
     for(var i=0;i<4;i++){o.N.push(n[0],n[2]||0,-n[1]);o.C.push(q.r,q.g,q.b);}o.U.push(u0,v0,u1,v0,u1,v1,u0,v1);o.I.push(e,e+1,e+2,e,e+2,e+3);}
     c.setHex(paints[Math.floor(r()*paints.length)]).multiplyScalar(0.86+r()*0.2);
+    var old=!isValley()&&!isAlpine()&&n===4&&b.f<5&&Math.min(Math.hypot(p[1][0]-p[0][0],p[1][1]-p[0][1]),Math.hypot(p[2][0]-p[1][0],p[2][1]-p[1][1]))>4.5&&r()<0.17;   /* an old brick house with a tiled roof */
+    if(old)c.setHex([0xa3695a,0x965d4f,0xab7461][Math.floor(r()*3)]);
     var row=Math.floor(r()*(7-b.f)),bay=Math.floor(r()*8);
     for(i=0;i<n;i++){
       var a=p[i],d=p[(i+1)%n],ex=d[0]-a[0],ey=d[1]-a[1],l=Math.hypot(ex,ey);if(l<0.05)continue;
@@ -1410,10 +1420,10 @@ function housePart(b,r,o,fineOf,sq,tank){
         
       }
     }
-    if(isValley()&&n===4){ /* village roofs have two slopes, slate or painted tin */
-      rc.setHex([0x6f7680,0x5f86b0,0x7c8590,0x4a7fb4,0x8c5a44,0x66707a][Math.floor(r()*6)]).multiplyScalar(0.85+r()*0.25);
-      var l0=Math.hypot(p[1][0]-p[0][0],p[1][1]-p[0][1]),l1=Math.hypot(p[2][0]-p[1][0],p[2][1]-p[1][1]),s0=l0>=l1?0:1,A=[0,1,2,3].map(function(z){return p[(s0+z)%4];}),sp=Math.min(l0,l1),rise=Math.min(2.6,sp*0.3),ln=Math.max(l0,l1);
-      var ul=[(A[1][0]-A[0][0])/ln,(A[1][1]-A[0][1])/ln],us=[(A[2][0]-A[1][0])/sp,(A[2][1]-A[1][1])/sp],ov=0.55;
+    if(isValley()&&n===4||old){ /* village roofs have two slopes, slate or painted tin */
+      rc.setHex([0x6f7680,0x5f86b0,0x7c8590,0x4a7fb4,0x8c5a44,0x66707a][Math.floor(r()*6)]).multiplyScalar(0.85+r()*0.25);if(old)rc.setHex([0x86503e,0x774638,0x925c48][Math.floor(r()*3)]);
+      var l0=Math.hypot(p[1][0]-p[0][0],p[1][1]-p[0][1]),l1=Math.hypot(p[2][0]-p[1][0],p[2][1]-p[1][1]),s0=l0>=l1?0:1,A=[0,1,2,3].map(function(z){return p[(s0+z)%4];}),sp=Math.min(l0,l1),rise=Math.min(old?3.4:2.6,sp*(old?0.34:0.3)),ln=Math.max(l0,l1);
+      var ul=[(A[1][0]-A[0][0])/ln,(A[1][1]-A[0][1])/ln],us=[(A[2][0]-A[1][0])/sp,(A[2][1]-A[1][1])/sp],ov=old?0.95:0.55;
       function rp(i,o,side){return [A[i][0]+ul[0]*o+us[0]*side,A[i][1]+ul[1]*o+us[1]*side];}
       var E=[rp(0,-ov,-ov),rp(1,ov,-ov),rp(2,ov,ov),rp(3,-ov,ov)],r0=[(E[0][0]+E[3][0])/2,(E[0][1]+E[3][1])/2],r1=[(E[1][0]+E[2][0])/2,(E[1][1]+E[2][1])/2],yE=b.top-rise*2*ov/sp,yR=b.top+rise;
       quad(o,E[0],E[1],yE,yE,yR,yR,[-us[0]*0.45,-us[1]*0.45,0.85],0.006,0.006,0.735,0.735,rc);
@@ -1473,6 +1483,7 @@ function startTiles(){ /* once for every new scene */
   var ico=new THREE.IcosahedronGeometry(1,0);
   TM={house:hm,sign:newSignMat(),ground:fieldMaterial(),
     road:new THREE.MeshLambertMaterial({map:roadTexture(),polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-6}),
+    tar:new THREE.MeshLambertMaterial({map:roadTexture(true),polygonOffset:true,polygonOffsetFactor:-1.5,polygonOffsetUnits:-4}),walk:new THREE.MeshLambertMaterial({map:walkTexture()}),bits:new THREE.MeshLambertMaterial({vertexColors:true}),bitsG:streetBits(),
     lane:new THREE.MeshLambertMaterial({vertexColors:true,map:grainTex,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-3}),
     tree:new THREE.MeshLambertMaterial({vertexColors:true}),treeG:broadleafGeo(),
     crown:hideNear(new THREE.MeshLambertMaterial({vertexColors:true}),105,125),crownG:partGeo([[ico,0x55783a,0,3.1,0,1.7,1.45,1.7,1]])};
@@ -1564,18 +1575,62 @@ function indexMid(b){
   ix.needsUpdate=true;b.m.geometry.setDrawRange(0,c);b.m.visible=c>0;b.dirty=false;
 }
 function groundChanged(t){midBlocks.forEach(function(b){if(Math.abs(b.i*2+0.5-t.i)<2&&Math.abs(b.j*2+0.5-t.j)<2)b.dirty=true;});}
+/* the main road: where two one-way halves run side by side each keeps to its own; footpaths where the town is */
+function blacktop(big,walk,p,l0){
+  var N=CITY.nodes,n=p.length,L=[],Rr=[],W=[[],[]],i,s,b0=big.P.length/3,l=l0;
+  for(i=0;i<n;i++){
+    var a=p[Math.max(0,i-1)],b=p[Math.min(n-1,i+1)],tx=b[0]-a[0],ty=b[1]-a[1],m=Math.hypot(tx,ty)||1,q=p[i],nx=ty/m,ny=-tx/m,lim=[5.7,5.7],near={};
+    for(var u=-1;u<2;u++)for(var v=-1;v<2;v++)(CITY.segGrid[Math.floor((q[0]+u*12)/60)*4096+Math.floor((q[1]+v*12)/60)]||[]).forEach(function(g){near[g[0]+','+g[1]]=g;});
+    for(var k in near){var g=near[k];if(g[3]!==0)continue;var A=N[g[0]],B=N[g[1]],sx=B.x-A.x,sy=B.y-A.y,q0=nx*sy-ny*sx;if(Math.abs(q0)<1e-6||Math.abs(tx*sx+ty*sy)/m/(Math.hypot(sx,sy)||1)<0.7)continue;
+      var t=((A.x-q[0])*sy-(A.y-q[1])*sx)/q0,w=((A.x-q[0])*ny-(A.y-q[1])*nx)/q0;if(w<-0.02||w>1.02)continue;if(t>1.2)lim[1]=Math.min(lim[1],t/2);else if(t<-1.2)lim[0]=Math.min(lim[0],-t/2);}
+    L.push(lim[0]);Rr.push(lim[1]);
+    for(s=0;s<2;s++){var o=s?6.75:-6.75,X=q[0]+nx*o,Y=q[1]+ny*o,ok=lim[s]>5.6&&cityY(q[0],q[1])<70&&kindAt(X,Y)===1&&!wallGap(X,Y,0.75)&&!insideHouse(X,Y);
+      if(ok)for(k in near){var g2=near[k],A2=N[g2[0]],B2=N[g2[1]],ex=B2.x-A2.x,ey=B2.y-A2.y,t2=clamp(((X-A2.x)*ex+(Y-A2.y)*ey)/((ex*ex+ey*ey)||1),0,1);if(Math.hypot(A2.x+ex*t2-X,A2.y+ey*t2-Y)<g2[2]+(g2[3]===0?1.9:1.1)){ok=false;break;}}
+      W[s].push(ok);}
+  }
+  for(i=1;i<n-1;i++){L[i]=Math.min(L[i],(L[i-1]+L[i+1])/2+0.4);Rr[i]=Math.min(Rr[i],(Rr[i-1]+Rr[i+1])/2+0.4);}
+  for(i=0;i<n;i++){
+    a=p[Math.max(0,i-1)];b=p[Math.min(n-1,i+1)];tx=b[0]-a[0];ty=b[1]-a[1];m=Math.hypot(tx,ty)||1;q=p[i];if(i)l+=Math.hypot(q[0]-p[i-1][0],q[1]-p[i-1][1]);
+    [-L[i],-Math.min(2.8,L[i]*.6),0,Math.min(2.8,Rr[i]*.6),Rr[i]].forEach(function(o,c){var x=q[0]+ty/m*o,y=q[1]-tx/m*o;big.P.push(x,cityY(x,y)+0.1,-(y+CITY_S0));big.N.push(0,1,0);big.U.push((o+5.7)/11.4,l/36);
+      if(i<n-1&&c<4){var e=b0+i*5+c;big.I.push(e,e+1,e+5,e+1,e+6,e+5);}});
+    for(s=0;s<2;s++)if(i<n-1&&W[s][i]&&W[s][i+1]){ /* kerb stones, then paving */
+      var r=p[i+1],c2=p[Math.min(n-1,i+2)],ux=c2[0]-q[0],uy=c2[1]-q[1],um=Math.hypot(ux,uy)||1,sg=s?1:-1,E=walk.P.length/3,len=Math.hypot(r[0]-q[0],r[1]-q[1]);
+      [[q,ty/m,-tx/m,l],[r,uy/um,-ux/um,l+len]].forEach(function(h){[[5.85,0,0],[5.85,0.2,0.1],[6.05,0.2,0.2],[7.7,0.2,1],[7.75,-0.1,1]].forEach(function(z,j){var x=h[0][0]+h[1]*sg*z[0],y=h[0][1]+h[2]*sg*z[0];
+        walk.P.push(x,cityY(x,y)+z[1],-(y+CITY_S0));walk.N.push(j<1?-h[1]*sg:0,j<1?0.4:1,j<1?h[2]*sg:0);walk.U.push(z[2],h[3]/3);});});
+      for(var j=0;j<4;j++){var f=E+j;if(s)walk.I.push(f,f+1,f+5,f+1,f+6,f+5);else walk.I.push(f,f+5,f+1,f+1,f+5,f+6);}}
+  }
+}
+function walkTexture(){ /* black and white kerb on the left, grey and red paving on the right */
+  var cv=document.createElement('canvas');cv.width=128;cv.height=192;var x=cv.getContext('2d'),r=mulberry32(4),i,j;
+  x.fillStyle='#a89f93';x.fillRect(0,0,128,192);x.fillStyle='#ece7da';x.fillRect(0,0,24,96);x.fillStyle='#3a3836';x.fillRect(0,96,24,96);
+  for(j=0;j<12;j++)for(i=0;i<6;i++){var g=140+r()*34|0;x.fillStyle=i===2||i===3?'rgb('+(g+22)+','+(g-28)+','+(g-46)+')':'rgb('+(g+10)+','+(g+4)+','+(g-6)+')';x.fillRect(26+i*17,j*16+1,16,14);}
+  for(i=0;i<500;i++){x.fillStyle='rgba(60,46,34,.12)';x.fillRect(r()*128,r()*192,1+r()*4,1+r()*4);}
+  var t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t;
+}
+/* what stands in front of the shops: flower pots, a table with stools, crates of fruit, sacks and a gas bottle */
+function streetBits(){
+  var B=new THREE.BoxGeometry(1,1,1),Cy=new THREE.CylinderGeometry(0.5,0.42,1,7),I=new THREE.IcosahedronGeometry(0.5,0),o=[],i,q;
+  q=[];for(i=0;i<3;i++){q.push([Cy,0xa8522f,i*0.62-0.62,0.19,0,0.4,0.38,0.4],[I,[0x4f8a3a,0x5d9a40,0x3f7a34][i],i*0.62-0.62,0.62,0,0.6,0.62,0.6,1],[I,[0xe0578a,0xf0b429,0xd94a35][i],i*0.62-0.55,0.86,0.05,0.24,0.2,0.24,1]);}o.push(partGeo(q));
+  o.push(partGeo([[B,0x7a5232,0,0.72,0,0.9,0.06,0.7],[B,0x5a3a24,-0.36,0.36,0,0.06,0.72,0.5],[B,0x5a3a24,0.36,0.36,0,0.06,0.72,0.5],[Cy,0xc23b30,-0.85,0.24,0.1,0.36,0.48,0.36],[Cy,0x2f6fb0,0.85,0.24,-0.1,0.36,0.48,0.36],[Cy,0xe8e2d2,-0.15,0.8,0.1,0.1,0.11,0.1],[Cy,0xe8e2d2,0.2,0.8,-0.1,0.1,0.11,0.1]]));
+  q=[];for(i=0;i<3;i++){q.push([B,0x9a7448,i*0.68-0.68,0.42,0,0.62,0.26,0.5]);for(var j=0;j<5;j++)q.push([I,[0xe8912a,0xc93a2c,0x7fae3a][i],i*0.68-0.68+(j%3-1)*0.17,0.6,(j%2)*0.2-0.1,0.2,0.2,0.2,1]);}q.push([B,0x6b4a2c,0,0.15,0,2,0.3,0.45]);o.push(partGeo(q));
+  o.push(partGeo([[I,0xd8c49a,-0.4,0.3,0,0.62,0.66,0.5,1],[I,0xc9b184,0.1,0.28,0.05,0.6,0.6,0.5,1],[Cy,0xc23b30,0.68,0.34,0,0.36,0.66,0.36],[Cy,0x8a8a86,0.68,0.72,0,0.16,0.12,0.16]]));
+  return o;
+}
 /* ---- everything on it. A generator: every yield is a place to stop until the next frame ---- */
 function* detailTile(t){
   var C=CITY,D=CITY_DATA,T=D.tile,g=new THREE.Group(),r=mulberry32(t.i*131+t.j*7919+5),i,n=0,lo=1e9,hi=-1e9;
   for(i=0;i<25;i++){var hy=cityY(t.x+(i%5)*T/4,t.y+Math.floor(i/5)*T/4);lo=Math.min(lo,hy);hi=Math.max(hi,hy);}
-  var hilly=hi-lo>14,small=newGeo(),big=newGeo(),cols=[0,0x9a948a,0x9c835c,0xb9a98c].map(function(h){return new THREE.Color(h);});
+  var hilly=hi-lo>14,small=newGeo(),big=newGeo(),tar=newGeo(),walk=newGeo(),cols=[0,0x9a948a,0x9c835c,0xb9a98c].map(function(h){return new THREE.Color(h);});
   function show(m,sh){m.receiveShadow=true;m.castShadow=!!sh;g.add(m);return m;}
   for(i=0;i<t.roads.length;i++){var q=t.roads[i];if(q.p.length<2)continue;var p=hilly?resample(q.p,2.5):q.p,w=q.w;
-    ribbon(q.k===0?big:small,p,q.k===0?[-5.7,-2.8,0,2.8,5.7]:hilly?[-w/2,-w/6,w/6,w/2]:[-w/2,0,w/2],q.k===0?0.1:hilly?0.1:q.k===1?0.07:0.045,q.k===0?1/36:0,q.k===0?null:cols[q.k],q.l);
+    if(q.k===0)blacktop(big,walk,p,q.l);
+    else ribbon(q.k===1?tar:small,p,hilly||q.k===1?[-w/2,-w/6,w/6,w/2]:[-w/2,0,w/2],hilly?0.1:q.k===1?0.075:0.045,q.k===1?1/18:0,q.k===1?null:cols[q.k],q.l);
     if((n+=p.length)>160){n=0;yield;}}
   yield;
   if(small.I.length)show(new THREE.Mesh(geoOf(small),TM.lane)).renderOrder=1;
-  if(big.I.length)show(new THREE.Mesh(geoOf(big),TM.road)).renderOrder=2;
+  if(tar.I.length)show(new THREE.Mesh(geoOf(tar),TM.tar)).renderOrder=2;
+  if(big.I.length)show(new THREE.Mesh(geoOf(big),TM.road)).renderOrder=3;
+  if(walk.I.length)show(new THREE.Mesh(geoOf(walk),TM.walk));
   yield;
   var o=newGeo(),f=null,sq=[],tank=[],fo=function(){return f=f||newGeo();},hm=null,fm=null;
   for(i=0;i<t.houses.length;i++){housePart(t.houses[i],r,o,fo,sq,tank);if(i%14===13)yield;}
@@ -1583,6 +1638,10 @@ function* detailTile(t){
   if(f){fm=show(new THREE.Mesh(geoOf(f),TM.house),true);yield;}
   if(sq.length){g.add(signMesh(sq));yield;}
   if(tank.length)g.add(tankMesh(tank));
+  var bit=[[],[],[],[]],bd=new THREE.Object3D();
+  t.houses.forEach(function(b){if(b.front<0||r()<0.3)return;var a=b.p[b.front],e=b.p[(b.front+1)%b.p.length],l=Math.hypot(e[0]-a[0],e[1]-a[1]);if(l<3.6)return;
+    for(var z=1.4;z<l-1.2;z+=3+r()*3){if(r()<0.35)continue;var x=lerp(a[0],e[0],z/l)+b.nr[0]*0.62,y=lerp(a[1],e[1],z/l)+b.nr[1]*0.62;if(nearestStreet(x,y).d<1.6)continue;bd.position.set(x,cityY(x,y)+0.04,-(y+CITY_S0));bd.rotation.set(0,Math.atan2(b.nr[0],-b.nr[1]),0);bd.updateMatrix();bit[Math.floor(r()*4)].push(bd.matrix.clone());}});
+  t.bits=[];bit.forEach(function(q,k){if(!q.length)return;var m=new THREE.InstancedMesh(TM.bitsG[k],TM.bits,q.length);q.forEach(function(z,i){m.setMatrixAt(i,z);});m.computeBoundingSphere();show(m);t.bits.push(m);});yield;
   /* trees: full ones near you, a crown each from farther away */
   var tr=t.trees.filter(function(q){return Math.hypot(q[0]-CITY_START[0],q[1]-CITY_START[1]-12)>26&&Math.hypot(q[0]-firstSpot()[0]-6,q[1]-firstSpot()[1]-4)>21&&!C.taken.some(function(k){return Math.hypot(k[0]-q[0],k[1]-CITY_S0-q[1])<k[2]+1.5;});});
   t.cols=tr.map(function(q){return {s:q[1]+CITY_S0,dx:q[0],r:0.4};});yield;
@@ -1600,11 +1659,12 @@ function* detailTile(t){
   }
   world.add(g);t.detail=g;t.hm=hm;t.fm=fm;cullTile(t);
 }
-function dropDetail(t){if(!t.detail)return;t.detail.traverse(function(o){if(o.isInstancedMesh)o.dispose();if(o.geometry&&o.geometry!==TM.treeG&&o.geometry!==TM.crownG)o.geometry.dispose();});world.remove(t.detail);t.detail=null;t.segs=[];t.cols=[];t.hm=t.fm=null;}
+function dropDetail(t){if(!t.detail)return;t.detail.traverse(function(o){if(o.isInstancedMesh)o.dispose();if(o.geometry&&TM.bitsG.indexOf(o.geometry)<0&&o.geometry!==TM.treeG&&o.geometry!==TM.crownG)o.geometry.dispose();});world.remove(t.detail);t.detail=null;t.segs=[];t.cols=[];t.hm=t.fm=null;}
 function dropGround(t){if(!t.ground)return;if(t.ground.geometry){t.ground.geometry.dispose();world.remove(t.ground);}t.ground=null;groundChanged(t);}
 /* ---- a few times a second: what should be here, and what should not ---- */
 function cullTile(t){
   var x=state.dx,y=state.s-CITY_S0,d=tileDist(t,x,y);
+  if(t.bits)t.bits.forEach(function(m){m.visible=d<90;});
   if(t.fm){t.fm.visible=d<330;t.fm.castShadow=d<60;}if(t.hm)t.hm.castShadow=d<90;
   t.segs.forEach(function(q){var e=Math.hypot(q.s-state.s,q.x-x)-70;q.m.visible=e<q.far;q.m.castShadow=e<45;});
 }
@@ -1683,17 +1743,78 @@ function cityFlags(d,height,line){
   addProp(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x3a3a3a})),a.s);
   for(i=0;i<17;i++){var f=at((i+0.5)/17);addFlag(f[0],f[1]-0.26,f[2],Math.atan2(b.s-a.s,b.dx-a.dx),i);}
 }
-function peacePagoda(){
-  var g=new THREE.Group(),white=mat(0xfbf7ef),gold=mat(0xe0a83e),i;
-  function cyl(r0,r1,h,y,m){var o=new THREE.Mesh(new THREE.CylinderGeometry(r0,r1,h,28),m);o.position.y=y;g.add(o);return o;}
-  cyl(8.6,9,1.2,0.6,white);cyl(7,7.4,1.5,1.9,white);cyl(5,5.3,1.6,3.4,white);
-  var dm=new THREE.Mesh(new THREE.SphereGeometry(4.2,26,14,0,6.3,0,Math.PI/2),white);dm.position.y=4.2;g.add(dm);
-  for(i=0;i<4;i++){var a=i*Math.PI/2,n=new THREE.Mesh(new THREE.BoxGeometry(1.7,2.5,0.7),white);n.position.set(Math.sin(a)*4.4,5.1,Math.cos(a)*4.4);n.rotation.y=a;g.add(n);
-    var bd=new THREE.Mesh(new THREE.BoxGeometry(0.9,1.5,0.2),gold);bd.position.set(Math.sin(a)*4.8,5.1,Math.cos(a)*4.8);bd.rotation.y=a;g.add(bd);}
-  cyl(0.9,1.1,0.9,8.6,white);for(i=0;i<6;i++)cyl(1.15-i*0.15,1.2-i*0.15,0.22,9.3+i*0.42,gold);
-  var sp=new THREE.Mesh(new THREE.ConeGeometry(0.25,1.6,10),gold);sp.position.y=12.4;g.add(sp);
-  var x=-1251,y=-938;g.position.set(x,cityY(x,y)-0.4,-(y+CITY_S0));g.scale.setScalar(3.2);world.add(g);
-  var wl=[];for(i=0;i<16;i++)wl.push([x+Math.cos(i*Math.PI/8)*29,y+Math.sin(i*Math.PI/8)*29]);if(!CITY.pagoda)addWalls(CITY.pagoda={p:wl,top:cityY(x,y)+14,tile:null},wl);
+function peacePagoda(){ /* white dome, two round terraces, four golden Buddhas, a golden spire */
+  var C=function(a,b,h,n){return new THREE.CylinderGeometry(a,b,h,n||40);},B=new THREE.BoxGeometry(1,1,1),W=0xfdfaf4,W2=0xe9e4da,G=0xe2ab3c,q=[],i,a;
+  function put(g,c,x,y,z,sx,sy,sz,f){q.push([g,c,x,y,z,sx,sy,sz,f]);}
+  function ring(g,c,y,h){put(g,c,0,y,0,1,h,1);}
+  ring(C(34,34.6,1),0xcfc6b6,0.1,1.6);ring(C(27,28,1),W,2.6,4.2);ring(C(28,28,1),W2,4.9,0.5);ring(C(19.5,20.5,1),W,6.9,3.8);ring(C(20.4,20.4,1),W2,8.9,0.45);
+  ring(C(14.6,15.2,1),W,10,1.9);put(new THREE.SphereGeometry(13.4,40,18,0,6.3,0,Math.PI/2),W,0,10.8,0,1,0.98,1);
+  for(i=0;i<56;i++){a=i/56*6.2832;put(B,W,Math.sin(a)*27.5,5.7,Math.cos(a)*27.5,0.5,1.3,0.5);if(i<40){a=i/40*6.2832;put(B,W,Math.sin(a)*19.9,9.7,Math.cos(a)*19.9,0.45,1.2,0.45);}}
+  ring(new THREE.TorusGeometry(27.5,0.2,5,56).rotateX(Math.PI/2),W2,6.35,1);ring(new THREE.TorusGeometry(19.9,0.18,5,48).rotateX(Math.PI/2),W2,10.3,1);
+  for(i=0;i<4;i++){a=i*Math.PI/2;var s=Math.sin(a),c=Math.cos(a),r=function(g,col,d,y,w,h,t){var m=g.clone().scale(w,h,t).rotateY(a);put(m,col,s*d,y,c*d,1,1,1);};
+    r(B,W,12.8,15,7,9,3);r(B,0x8c3d2a,14.35,14.6,4.2,6.6,0.2);r(new THREE.ConeGeometry(0.72,1,4).rotateY(Math.PI/4),G,12.9,20.4,7.6,2.4,3.6);
+    r(new THREE.SphereGeometry(0.5,12,9),G,14.9,16.6,1.7,1.9,1.5);r(new THREE.SphereGeometry(0.5,12,9),G,14.8,14.6,3,3.2,1.8);r(new THREE.SphereGeometry(0.5,12,9),G,15,13,4,1.3,2.4);
+    for(var k=0;k<10;k++)r(B,W2,34.8-k*0.78,0.4+k*0.5,6,1,0.9);for(k=0;k<8;k++)r(B,W2,26.3-k*0.8,5.4+k*0.5,5,1,0.9);}
+  put(B,W,0,24.6,0,4.4,2.6,4.4);for(i=0;i<9;i++)ring(C(2.35-i*0.22,2.5-i*0.22,1,20),G,26.4+i*0.72,0.5);ring(new THREE.ConeGeometry(0.4,3.6,12),G,34.4,1);
+  var x=-1251,y=-938,o=new THREE.Mesh(partGeo(q),new THREE.MeshLambertMaterial({vertexColors:true}));o.position.set(x,cityY(x,y)-0.6,-(y+CITY_S0));o.scale.setScalar(0.84);o.castShadow=o.receiveShadow=true;world.add(o);
+  solid('pagoda',x,y,29,22);
+}
+function solid(key,x,y,r,h){ /* a round wall you cannot walk through; kept from one visit to the next */
+  var S=CITY.solids=CITY.solids||{};if(S[key])return;var w=[];for(var i=0;i<16;i++)w.push([x+Math.cos(i*Math.PI/8)*r,y+Math.sin(i*Math.PI/8)*r]);addWalls(S[key]={p:w,top:cityY(x,y)+h,tile:null},w);
+}
+/* ---- temples: tiered roofs on carved struts (Newari), and the monasteries up the side streets ---- */
+var ROOF4=null;
+function newariGeo(tiers){
+  var B=new THREE.BoxGeometry(1,1,1),R=ROOF4=ROOF4||new THREE.CylinderGeometry(0.30,0.7071,1,4,1).rotateY(Math.PI/4),K=new THREE.ConeGeometry(0.7071,1,4).rotateY(Math.PI/4),S=new THREE.CylinderGeometry(0.5,0.5,1,9),q=[],y=0,i,k;
+  function p(g,c,x,Y,z,sx,sy,sz,f,rx,rz){q.push([g,c,x,Y,z,sx,sy,sz,f,rx||0,rz||0]);}
+  [9.2,8,6.8].forEach(function(w,i){p(B,[0x8f877a,0x9c9484,0xa89f8e][i],0,i*0.55-0.4,0,w,1.45,w);});y=1.42;
+  for(k=0;k<3;k++)p(B,0xb0a794,0,0.1+k*0.5,4.6-k*0.55,2.2,0.42,0.7);
+  [-1.5,1.5].forEach(function(x){p(B,0xc8bda6,x,1.0,4.1,0.55,0.9,0.8);p(new THREE.IcosahedronGeometry(0.5,1),0xd8cdb4,x,1.8,4.15,0.62,0.7,0.8,1);});   /* two lions */
+  var w=4.4,h=2.9,ro=8.2;
+  for(i=0;i<tiers;i++){
+    p(B,0x9a4f3c,0,y+h/2,0,w,h,w);p(B,0x4a2a18,0,y+0.1,0,w+0.16,0.2,w+0.16);p(B,0x4a2a18,0,y+h-0.25,0,w+0.2,0.26,w+0.2);p(B,0xd9a441,0,y+h-0.02,0,w+0.26,0.1,w+0.26);
+    for(k=0;k<4;k++){var a=k*Math.PI/2,s=Math.sin(a),c=Math.cos(a),f=w/2+0.05;
+      if(!i){p(B,0x3a2012,s*f,y+1.05,c*f,c?1.5:0.14,2.1,c?0.14:1.5);p(B,0xd9a441,s*(f+0.06),y+0.95,c*(f+0.06),c?0.9:0.1,1.75,c?0.1:0.9);p(B,0x4a2a18,s*(f+0.05),y+2.25,c*(f+0.05),c?2.3:0.16,0.4,c?0.16:2.3);
+        [-1.5,1.5].forEach(function(o){p(B,0x3a2012,s*f+c*o,y+1.4,c*f+s*o,c?0.8:0.12,1,c?0.12:0.8);p(B,0x7a4a2a,s*(f+.05)+c*o,y+1.4,c*(f+.05)+s*o,c?0.5:0.1,0.7,c?0.1:0.5);});}
+      else p(B,0x3a2012,s*f,y+h*0.45,c*f,c?w*0.6:0.12,h*0.5,c?0.12:w*0.6);
+      for(var o=-1;o<=1;o++)p(B,0x6b3d22,s*(w/2+0.55)+c*o*w*0.36,y+h-0.55,c*(w/2+0.55)+s*o*w*0.36,0.16,1.5,0.16,0,c*0.85,-s*0.85);}    /* carved struts that hold the eaves */
+    y+=h;var rh=i===tiers-1?ro*0.42:ro*0.25;
+    p(B,0x5a3422,0,y+0.05,0,ro,0.16,ro);p(B,0xb53328,0,y-0.12,0,ro-0.1,0.2,ro-0.1);p(B,0xf3ead0,0,y-0.27,0,ro-0.2,0.1,ro-0.2);
+    p(i===tiers-1?K:R,0x8a4a36,0,y+rh/2+0.12,0,ro,rh,ro,1);
+    [[1,1],[1,-1],[-1,1],[-1,-1]].forEach(function(e){p(B,0xd9a441,e[0]*ro/2,y+0.16,e[1]*ro/2,0.28,0.34,0.28);p(S,0xd9a441,e[0]*(ro/2-0.1),y-0.42,e[1]*(ro/2-0.1),0.2,0.26,0.2);});
+    y+=i===tiers-1?rh:rh*0.72;w*=0.62;h=1.5;ro*=0.68;}
+  p(S,0xe8b445,0,y+0.15,0,0.7,0.35,0.7);p(new THREE.SphereGeometry(0.5,10,8),0xe8b445,0,y+0.55,0,0.62,0.7,0.62);p(new THREE.ConeGeometry(0.5,1,9),0xe8b445,0,y+1.35,0,0.32,1.3,0.32);
+  var g=partGeo(q);g.userData.h=y;return g;
+}
+function gumbaGeo(){ /* a small monastery */
+  var B=new THREE.BoxGeometry(1,1,1),S=new THREE.CylinderGeometry(0.5,0.5,1,12),K=new THREE.CylinderGeometry(0.34,0.7071,1,4,1).rotateY(Math.PI/4),q=[],i,o;
+  function p(g,c,x,y,z,sx,sy,sz,f,rx){q.push([g,c,x,y,z,sx,sy,sz,f,rx||0]);}
+  p(B,0xb0a794,0,0,0,15,1.4,12);p(B,0xf2ead8,0,2.9,-0.5,12.4,4.6,9);p(B,0x7a2a26,0,5.7,-0.5,12.7,1.1,9.3);p(B,0xe0a83e,0,6.3,-0.5,12.9,0.16,9.5);p(B,0xf2ead8,0,7.4,-1,8.4,2.2,6.4);p(B,0x7a2a26,0,8.8,-1,8.7,0.7,6.7);
+  p(K,0xd9a03a,0,9.9,-1,10,1.6,8,1);p(B,0xb53328,0,9.1,-1,9.8,0.16,7.8);p(S,0xe8b445,0,11.2,-1,0.6,1.3,0.6);
+  for(i=-2;i<=2;i++){if(i)for(o=0;o<2;o++){p(B,0x2a1c18,i*2.35,2.6+o*0,4.02,1.3,1.9,0.12);p(B,0xf0c050,i*2.35,3.7,4.06,1.6,0.22,0.16);}}
+  for(i=-3;i<=3;i+=2){p(S,0x9a2f28,i*1.35,2.7,5.2,0.42,4,0.42);p(B,0x2f6f8f,i*1.35,4.6,5.2,0.9,0.4,0.6);}
+  p(B,0x7a2a26,0,5,5,9.6,0.5,1.6);p(B,0xe0a83e,0,5.35,5,9.9,0.16,1.8);p(B,0x8c2f22,0,2.2,4.06,2,3,0.14);p(B,0xe0a83e,0,2.2,4.14,0.12,3,0.06);
+  p(new THREE.TorusGeometry(0.5,0.09,6,16),0xe8b445,0,6.5,5,1.2,1.2,1.2);for(i=0;i<3;i++)p(B,0xb8ae9c,0,0.1-i*0.2+0.3,6.2+i*0.45,4,0.4,0.5);
+  [-6.6,6.6].forEach(function(x,k){p(S,0x6a4a34,x,5,6.4,0.14,10,0.14);p(B,[0x2f6fb0,0xf3f0e6][k],x+0.42,7,6.4,0.7,5.4,0.04);});
+  return partGeo(q);
+}
+var HOLY=[['n',-388,-225,2,1.25,'barahi'],['n',155,490,2,0.6],['n',530,-482,3,0.72],['n',860,-1032,2,0.9],['n',-881,3855,2,0.7],['n',300,-440,2,0.5],['n',1330,640,2,0.6],['n',-1560,2010,2,0.5],
+  ['g',-43,282,0,0.8],['g',497,837,0,1],['g',645,483,0,0.7],['g',323,1045,0,0.75],['g',-2314,2098,0,1.05],['g',1401,3969,0,1]];
+function holyPlaces(){
+  var C=CITY,geo={},m=new THREE.MeshLambertMaterial({vertexColors:true}),key,W=CITY.holy=CITY.holy||{};
+  HOLY.forEach(function(h,n){
+    var r=(h[0]==='n'?4.7:7.8)*h[4],spot=W[n];
+    if(!spot&&h[5])spot=[h[1],h[2],Math.PI/2];
+    for(var k=0;!spot&&k<900;k++){var a=k*2.4,d=Math.sqrt(k)*3.2,x=h[1]+Math.cos(a)*d,y=h[2]+Math.sin(a)*d,st=nearestStreet(x,y);
+      if(!dryAt(x,y)||st.d<r+st.g[2]+1||st.d>r+40||Math.abs(cityY(x+r,y)-cityY(x-r,y))+Math.abs(cityY(x,y+r)-cityY(x,y-r))>r*0.9)continue;
+      if(C.fh.some(function(q){return Math.hypot(q[0]-x,q[1]-y)<r+Math.max(q[2],q[3])*0.62;}))continue;spot=[x,y,Math.atan2(st.x-x,-(st.y-y))];}
+    if(!spot)return;W[n]=spot;
+    key=h[0]+h[3];geo[key]=geo[key]||(h[0]==='n'?newariGeo(h[3]):gumbaGeo());
+    var o=new THREE.Mesh(geo[key],m),sx=spot[0],sy=spot[1],lo=Math.min(cityY(sx-r,sy),cityY(sx+r,sy),cityY(sx,sy-r),cityY(sx,sy+r)),hi=cityY(sx,sy);
+    o.position.set(sx,lerp(lo,hi,0.6),-(sy+CITY_S0));o.rotation.y=spot[2];o.scale.setScalar(h[4]);o.castShadow=o.receiveShadow=true;
+    if(h[5]||h[0]==='g')world.add(o);else cityChunk(o,sy+CITY_S0);
+    C.taken.push([sx,sy+CITY_S0,r+1]);solid('holy'+n,sx,sy,r*0.96,9*h[4]);
+  });
 }
 function buildCityScene(){
   if(isAlpine()){buildSanctuary();return;}
@@ -1701,7 +1822,7 @@ function buildCityScene(){
   var C=CITY,i,r=mulberry32(5),d;kids=[];walkers=[];C.taken=[];LAKE_Y=0;
   signQuads=[];C.tl.forEach(function(t){if(t.home)readTile(t);});
   /* Tal Barahi, on its real island */
-  var ix=-388,iy=-225,pg=makePagoda(iy+CITY_S0,ix,1.9);pg.rotation.y=Math.PI/2;
+  var ix=-388,iy=-225;holyPlaces();
   makeStupa(iy+CITY_S0+6,ix+19,0.4);
   for(i=0;i<3;i++)makeBoat(iy+CITY_S0-6+i*5,-346+i,i,false,Math.PI/2+0.2*i);
   peacePagoda();
@@ -1714,8 +1835,7 @@ function buildCityScene(){
   /* poles and the tangle of wires */
   var wire=[],prev=null,lamps=[];
   [C.main,C.north].forEach(function(line){prev=null;for(d=14;d<line[line.length-1][2];d+=28){
-    var q=mainAt(d,6,line),ok=!insideHouse(q.dx,q.s-CITY_S0);
-    if(!ok){q=mainAt(d,-6,line);ok=!insideHouse(q.dx,q.s-CITY_S0);}
+    var q,ok=false;[6.4,-6.4,8.2,-8.2].some(function(o){q=mainAt(d,o,line);var x=q.dx,y=q.s-CITY_S0,n=nearestStreet(x,y);return ok=!insideHouse(x,y)&&!wallGap(x,y,0.3)&&n.d>n.g[2]+0.6;});
     if(!ok){prev=null;continue;}
     var g=new THREE.Group();box(g,0x8d8a84,0,3.9,0,0.24,8.2,0.24);box(g,0x6a5a48,0,7.3,0,1.9,0.14,0.14);if(i++%2)box(g,0x4c4f52,0.35,6.1,0.1,0.5,0.7,0.4);
     g.position.set(q.dx,groundY(q.s,q.dx),-q.s);g.rotation.y=-q.h;addProp(g,q.s);colliders.push({s:q.s,dx:q.dx,r:0.25});C.taken.push([q.dx,q.s,0.6]);lamps.push([q.dx,q.s-CITY_S0,6.7]);
@@ -2155,10 +2275,12 @@ function missionFrame(dt){
   if(!isSunset())return;
   if(input.forward)$('btnForward').classList.remove('pulse');
   if(state.mission.on)beacon.material.opacity=0.3+Math.sin(uTime.value*2.6)*0.07;
-  var on=state.mission.on&&state.mode==='playing';
+  if(state.guide&&(state.mission.on||state.mission.asked||cityY(state.dx,state.s-CITY_S0)<14)){state.guide=false;missionLook(false);}
+  var down=state.guide&&state.mode==='playing'&&!(state.opening>0),on=(state.mission.on||down)&&state.mode==='playing';   /* down: the glow leads you off the hill before there is a mission */
+  if(down&&trail)trail.visible=true;
   if(!isCity())trailU.ps.value=state.s;trailU.on.value=lerp(trailU.on.value,on?1:0,Math.min(1,dt*2.5));
   if(!on)return;
-  var ahead=isCity()?cityTrail(dt):null;
+  var ahead=isCity()?cityTrail(dt):null;if(down)return;
   /* the arrow points from you to the road 28 m ahead on the trail */
   var a=posAt(state.s,state.dx,{}),b=ahead?{x:ahead.x,z:-ahead.y-CITY_S0}:posAt(Math.min(state.s+28,PATH.L),0,{});
   camera.getWorldDirection(_sc);
@@ -4163,7 +4285,7 @@ function setAvatar(){
   $('jumpCap').textContent=cfg.jumpCap;
 }
 function resetRun(){
-  hideOffer();endOpening();
+  hideOffer();endOpening();state.guide=false;
   resetPlayerRecord(state.player);
   simEvents.length=0;
   if(PATH.ch.theme==='sunset'&&state.ride==='horse'){
@@ -4867,7 +4989,7 @@ function openingSim(dt){ /* simulation: time runs fast until sunrise */
   while(i<K.length-2&&K[i+1][0]<=t)i++;
   worldClock.hour=lerp(K[i][1],K[i+1][1],smooth(K[i][0],K[i+1][0],t)*.5+(t-K[i][0])/(K[i+1][0]-K[i][0])*.5);
 }
-function startOpening(){state.opening=OPENING.sec;worldClock.hour=OPENING.hours[0][1];document.body.classList.add('opening');showBanner(ZONE.title[0],ZONE.title[1]);
+function startOpening(){state.opening=OPENING.sec;state.guide=true;worldClock.hour=OPENING.hours[0][1];document.body.classList.add('opening');showBanner(ZONE.title[0],ZONE.title[1]);
   var d=$('dark');d.style.transition='none';d.style.opacity=1;void d.offsetWidth;d.style.transition='opacity 3.5s';d.style.opacity=0;openCam.set=false;}
 function endOpening(){state.opening=0;document.body.classList.remove('opening');}
 var openCam={set:false,p:new THREE.Vector3(),d:new THREE.Vector3(),e:new THREE.Vector3()};
@@ -5077,7 +5199,7 @@ function handleSimEvents(){
       spawnParticles(p.x,groundY(e.s,e.dx)+0.4,p.z,12,0xcbb98a,1.7,2,0.7,4);
     }else if(e.type==='momoAhead'){
       showToast('Red Kettle on the left. Stop, get off and walk to the terrace.');
-    }else if(e.type==='sunrise'){endOpening();showToast('The path leads down to Lakeside');
+    }else if(e.type==='sunrise'){endOpening();showToast('Follow the glow down to Lakeside, or go your own way');
     }else if(e.type==='tired'){btnGallop.classList.remove('on');showToast(state.ride==='horse'?'Your horse is out of breath. Go slowly for a moment.':'Fuel low. Slow down for a moment.');
     }else if(e.type==='rested')showToast(state.ride==='horse'?'Your horse is ready to gallop again':'Full speed again');
     else if(e.type==='tooLow')showToast('Too low! Climb!');
