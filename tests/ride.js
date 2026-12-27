@@ -13,7 +13,7 @@ await st(5);
 if(part==='a'){await shot('title');await p.click('#sunsetRideBtn');r=await st(60);ok(r.on&&r.v>3&&!r.err,'starts on the horse '+JSON.stringify(r));await st(330);
  if(mode!=='tap'){await k.press('KeyE');r=await st(60);ok(!r.on,'hop off');await k.press('KeyE');r=await st(40);ok(r.on,'back on');const b1=await bump(30,1);ok(!b1.bad,'random riding in Pokhara '+JSON.stringify(b1));}
  await p.evaluate(()=>{__g.state.mission.wait=0});r=await st(5);ok(r.offer,'mission asked');if(mode==='tap')await p.click('#offerYes',{force:true});else await k.press('Enter');r=await st(40);ok(r.mis,'mission on');
- d=await p.evaluate(()=>drive(190,true));ok(d.done==='moving','trail to the edge of town '+JSON.stringify(d));await stop();await p.waitForTimeout(400);await shot('card0');await p.waitForTimeout(2600);await shot('card1');await waitPlay();r=await st(60);
+ d=await p.evaluate(()=>drive(420,true));ok(d.done==='moving','trail to the edge of town '+JSON.stringify(d));await stop();await p.waitForTimeout(400);await shot('card0');await p.waitForTimeout(2600);await shot('card1');await waitPlay();r=await st(60);
  ok(r.mis&&r.on&&/Naya/.test(r.place),'Nayapul, still on the mission '+JSON.stringify(r));await shot('naya');}
 if(part==='b'){await p.evaluate(()=>{__g.setHour(9.2);__g.startScene(7,{mission:true,mounted:true})});r=await st(60);const b1=await bump(20,3);ok(!b1.bad&&b1.md==='playing','random riding at Nayapul '+JSON.stringify(b1));
  d=await p.evaluate(()=>drive(60,true));await stop();await st(60);await shot('biret');d=await p.evaluate(()=>drive(240,true));ok(d.done==='moving','Nayapul to the valley road '+JSON.stringify(d));await stop();await p.waitForTimeout(700);await p.click('#travel');await waitPlay();r=await st(60);

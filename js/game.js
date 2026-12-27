@@ -1181,6 +1181,7 @@ function loadCity(){
   var G=C.segGrid={};segs.forEach(function(g){var a=N[g[0]],b=N[g[1]];for(var i=Math.floor(Math.min(a.x,b.x)/60);i<=Math.floor(Math.max(a.x,b.x)/60);i++)for(var j=Math.floor(Math.min(a.y,b.y)/60);j<=Math.floor(Math.max(a.y,b.y)/60);j++){var k=i*4096+j;(G[k]=G[k]||[]).push(g);}});
   setGoal(CITY_EXIT[0],CITY_EXIT[1],D.alpine||D.valley?3:0);
   C.main=routeFrom(CITY_ROAD0[0],CITY_ROAD0[1],1e9);C.mainL=C.main[C.main.length-1][2];
+  if(ZONE.north){C.north=wayBetween(ZONE.north[0],ZONE.north[1]);}
   return C;
 }
 function cellsOver(x0,y0,x1,y1,fn){for(var i=Math.floor(x0/20);i<=Math.floor(x1/20);i++)for(var j=Math.floor(y0/20);j<=Math.floor(y1/20);j++)fn(i*4096+j);}
@@ -1253,6 +1254,9 @@ function setGoal(x,y,kind){ /* the way from everywhere to the street corner near
   }
   cityRoute=null;
 }
+function wayBetween(a,b){ /* a line along the streets from a to b; the goal stays what it was */
+  var g=CITY.nodes[CITY.goal];setGoal(b[0],b[1],0);var l=routeFrom(a[0],a[1],1e9);setGoal(g.x,g.y,3);return l;
+}
 function nearestStreet(x,y){ /* looks in rings of squares around you, nearest first */
   var C=CITY,b=null,bd=1e9,ci=Math.floor(x/60),cj=Math.floor(y/60);
   for(var r=0;r<130&&(r-1)*60<bd;r++)for(var i=-r;i<=r;i++)for(var j=-r;j<=r;j+=(Math.abs(i)===r||!r)?1:2*r){
@@ -1274,8 +1278,8 @@ function along(r,d){ /* point and heading, d metres along a route */
   var a=r[i-1],b=r[i],t=(d-a[2])/Math.max(0.001,b[2]-a[2]);
   return {x:lerp(a[0],b[0],t),y:lerp(a[1],b[1],t),h:Math.atan2(b[0]-a[0],b[1]-a[1])};
 }
-function mainAt(d,off){ /* a spot beside Lakeside Road: d metres from the start, off = metres to the right */
-  var a=along(CITY.main,d-2.5),b=along(CITY.main,d+2.5),q=along(CITY.main,d),h=Math.atan2(b.x-a.x,b.y-a.y);
+function mainAt(d,off,line){ /* a spot beside the main road (or another line): d metres from the start, off = metres to the right */
+  line=line||CITY.main;var a=along(line,d-2.5),b=along(line,d+2.5),q=along(line,d),h=Math.atan2(b.x-a.x,b.y-a.y);
   return {s:q.y+CITY_S0-Math.sin(h)*(off||0),dx:q.x+Math.cos(h)*(off||0),h:h};
 }
 /* ---- the ground ---- */
@@ -1486,7 +1490,7 @@ function hideNear(m,a,b,extra){
 function startTiles(){ /* once for every new scene */
   var C=CITY,D=CITY_DATA,i,j,n=(D.nx-1)*D.g/D.tile;tileJob=null;
   if(!C.tl){C.tl=[];C.tn=n;for(j=0;j<n;j++)for(i=0;i<n;i++)C.tl.push({i:i,j:j,x:D.x0+i*D.tile,y:D.y0+j*D.tile,houses:null,trees:null,roads:[]});cutRoads();
-    C.tl.forEach(function(t){t.home=t.x<880&&t.x>-900&&t.y<1360&&t.y>-1300;});}
+    C.tl.forEach(function(t){t.home=t.x<880&&t.x>-900&&t.y<1360&&t.y>-1300||C.main.some(function(q){return tileDist(t,q[0],q[1])<30;});});}
   C.tl.forEach(function(t){t.ground=t.detail=null;t.cols=[];t.segs=[];});
   var hm=newHouseMat(),fm=new THREE.MeshLambertMaterial({map:hm.map,emissive:0xffffff,emissiveMap:hm.emissiveMap,emissiveIntensity:0});
   farHouseMat=hideNear(fm,TILE.far,TILE.far+40,'float sx=abs(normal.x)>.5?length(instanceMatrix[2].xyz):length(instanceMatrix[0].xyz);vec2 fu=normal.y>.5?vec2(.006,.735):vec2(uv.x*floor(sx/3.+.5)/8.+floor(mod(instanceMatrix[3].x,8.))/8.,uv.y*length(instanceMatrix[1].xyz)/24.-.08);\n#ifdef USE_MAP\nvMapUv=fu;\n#endif\n#ifdef USE_EMISSIVEMAP\nvEmissiveMapUv=fu;\n#endif\n');
@@ -1695,8 +1699,8 @@ function putMain(obj,d,off,r){ /* beside the road, turned to face it; steps alon
   if(obj){obj.position.set(q.dx,groundY(q.s,q.dx),-q.s);obj.rotation.y=-q.h+(off>0?-Math.PI/2:Math.PI/2);addProp(obj,q.s);}
   q.d=d;return q;
 }
-function cityFlags(d,height){
-  var a=mainAt(d,-5.8),b=mainAt(d,5.8),pts=[],topA=groundY(a.s,a.dx)+height,topB=groundY(b.s,b.dx)+height,i,poleM=mat(0x5a4030,1);
+function cityFlags(d,height,line){
+  var a=mainAt(d,-5.8,line),b=mainAt(d,5.8,line),pts=[],topA=groundY(a.s,a.dx)+height,topB=groundY(b.s,b.dx)+height,i,poleM=mat(0x5a4030,1);
   [[a,topA],[b,topB]].forEach(function(q){var m=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.1,height,6),poleM);m.position.set(q[0].dx,q[1]-height/2,-q[0].s);m.castShadow=true;addProp(m,q[0].s);colliders.push({s:q[0].s,dx:q[0].dx,r:0.2});});
   function at(t){return [lerp(a.dx,b.dx,t),lerp(topA,topB,t)-0.3-Math.sin(t*Math.PI)*1.15,-lerp(a.s,b.s,t)];}
   for(i=0;i<=16;i++){var q=at(i/16);pts.push(new THREE.Vector3(q[0],q[1],q[2]));}
@@ -1730,12 +1734,12 @@ function buildCityScene(){
     for(var x=-60;x>-470;x-=2)if(cityY(x,y)<-0.45){makeBoat(y+CITY_S0,x-0.5,n,false,Math.PI/2+rand(-0.25,0.25));n++;break;}}
   for(i=0,n=0;i<200&&n<12;i++){var bx=rand(-460,-215),by=rand(-420,800);if(cityY(bx,by)<-2.2){makeBoat(by+CITY_S0,bx,n,false,rand(0,3));n++;}}
   /* flags over the road */
-  for(d=60;d<C.mainL-40;d+=rand(95,150))cityFlags(d,7.6);
+  [C.main,C.north].forEach(function(line){for(d=60;d<line[line.length-1][2]-40;d+=rand(95,150))cityFlags(d,7.6,line);});
   /* poles and the tangle of wires */
   var wire=[],prev=null,lamps=[];
-  for(d=14;d<C.mainL;d+=28){
-    var q=mainAt(d,6),ok=!insideHouse(q.dx,q.s-CITY_S0);
-    if(!ok){q=mainAt(d,-6);ok=!insideHouse(q.dx,q.s-CITY_S0);}
+  [C.main,C.north].forEach(function(line){prev=null;for(d=14;d<line[line.length-1][2];d+=28){
+    var q=mainAt(d,6,line),ok=!insideHouse(q.dx,q.s-CITY_S0);
+    if(!ok){q=mainAt(d,-6,line);ok=!insideHouse(q.dx,q.s-CITY_S0);}
     if(!ok){prev=null;continue;}
     var g=new THREE.Group();box(g,0x8d8a84,0,3.9,0,0.24,8.2,0.24);box(g,0x6a5a48,0,7.3,0,1.9,0.14,0.14);if(i++%2)box(g,0x4c4f52,0.35,6.1,0.1,0.5,0.7,0.4);
     g.position.set(q.dx,groundY(q.s,q.dx),-q.s);g.rotation.y=-q.h;addProp(g,q.s);colliders.push({s:q.s,dx:q.dx,r:0.25});C.taken.push([q.dx,q.s,0.6]);lamps.push([q.dx,q.s-CITY_S0,6.7]);
@@ -1743,7 +1747,8 @@ function buildCityScene(){
     if(prev)for(var w=0;w<5;w++)for(var j=0;j<8;j++)[j/8,(j+1)/8].forEach(function(t){var o=(w-2)*0.4;
       wire.push(lerp(prev[0],q.dx,t)+Math.cos(q.h)*o,lerp(prev[2],top,t)-(w===4?0.9:0)-Math.sin(t*Math.PI)*(0.5+w*0.18),-lerp(prev[1],q.s,t)+Math.sin(q.h)*o);});
     prev=[q.dx,q.s,top];
-  }
+  }});
+  var q;
   lamps.push([-189,-120,3.2],[-196,-40,3.2]);buildLamps(lamps);
   var wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(wire,3));world.add(new THREE.LineSegments(wg,new THREE.LineBasicMaterial({color:0x2c2a2c})));
   /* the momo stall */
@@ -1764,7 +1769,7 @@ function buildCityScene(){
   for(i=0;i<26;i++){q=putMain(null,20+i*55+rand(0,20),i%2?-6.6:6.6,0.9);makeScooter(q.s,q.dx,[0xb23a30,0x2e6da8,0xe8e2d2,0x23272e,0x3f8f55,0xe8b23a][i%6],-q.h+rand(-0.4,0.4));}
   /* a cow resting where cows rest */
   var cow=makeBuffalo(0xd9c8ae,0x9a8468);q=putMain(null,330,-5.2,1.6);placeSD(cow,q.s,q.dx,false);cow.position.y-=0.42;cow.rotation.y=1.1;wanderingYaks.push({g:cow,phase:1,s:q.s});colliders.push({s:q.s,dx:q.dx,r:1.3});
-  [[26,'Pokhara','welcome'],[300,'Lakeside','Fewa Lake'],[C.mainL-60,'Nayapul','42 km']].forEach(function(z){q=putMain(null,z[0],-7.6,1.9);makeSign(q.s,q.dx,z[1],z[2]).rotation.y=-q.h;});
+  [[26,'Pokhara','welcome'],[300,'Lakeside','Fewa Lake'],[C.mainL-60,'Nayapul','41 km']].forEach(function(z){q=putMain(null,z[0],-7.6,1.9);makeSign(q.s,q.dx,z[1],z[2]).rotation.y=-q.h;});
   buildSigns();
   /* trees, near ones in full and far ones simple; grass by the lake */
   var gr=[],tx,ty;
@@ -1861,7 +1866,7 @@ function drawCityMap(){
   if(!cityMap)return;
   if(cityMap.town)townMap();
   var W=mm.width,H=mm.height,x=mmCtx,px=cityMap.X(state.dx),py=cityMap.Y(state.s-CITY_S0),intro=mm.classList.contains('intro')&&performance.now()<mapIntroT,z=intro?Math.min((H-26)/cityMap.cv.height,W/cityMap.cv.width):1;
-  x.fillStyle=intro||isAlpine()||isValley()?'#e9e1cf':'#7fb4d6';x.fillRect(0,0,W,H);if(intro&&!isAlpine()&&!isValley()){x.fillStyle='#7fb4d6';x.fillRect(0,0,W*0.3,H);}x.save();
+  x.fillStyle='#e9e1cf';x.fillRect(0,0,W,H);x.save();
   if(intro){x.translate((W-cityMap.cv.width*z)/2,Math.max(26,(H-cityMap.cv.height*z)/2));x.scale(z,z);}else x.translate(W/2-px,H*0.58-py);
   x.drawImage(cityMap.cv,0,0);
   if(state.mission.on){var r=routeFrom(state.dx,state.s-CITY_S0,1e9);
@@ -1880,9 +1885,9 @@ function cityPlace(){var b='',bd=1e9;CITY_PLACES.forEach(function(p){var d=Math.
    true size. Every mountain around you is real 3D from height data. It runs
    on the same free-roam code as Pokhara, with its own map (see ZONES). */
 var ZONES={
-  lakeside:{map:'pokhara/base',S0:2000,lat:28.2095,lng:83.9575,base:797,start:[-189,-172,0.02],road0:[330,-400],exit:[-22,1267],title:['Pokhara','पोखरा'],
+  lakeside:{map:'pokhara/base',S0:2000,lat:28.2095,lng:83.9575,base:797,start:[-189,-172,0.02],road0:[330,-400],exit:[1905,900],north:[[102,500],[-22,1267]],title:['Pokhara','पोखरा'],
     places:[['Basundhara Park',705,-560],['Barahi Ghat',-120,-190],['Lakeside',-40,30],['Hallan Chowk',22,500],['Camping Chowk',60,640],['Khahare',90,980],['North Lakeside',0,1230],['Baidam',420,60],['Gaurighat',340,-420],
-      ['Damside',830,-1330],['Fewa dam',1090,-1180],['Peace Pagoda',-1251,-938],['Khapaudi',-1700,1990],['Pame',-3000,2650],['Sarangkot',-870,3812],['Methlang',400,2900],['Bagar road',1500,2500]]},
+      ['Damside',830,-1330],['Fewa dam',1090,-1180],['Peace Pagoda',-1251,-938],['Khapaudi',-1700,1990],['Pame',-3000,2650],['Sarangkot',-870,3812],['Methlang',665,2125],['Zero Kilometer',1764,372],['Rastra Bank Chowk',1337,-968],['Birauta',1376,-1913],['Gharelu',1322,3999],['Dhungepani',-1661,-885],['Pumdikot',-2890,-1193],['Bhakunde',-3200,2800],['Majhe Pokhari',141,3824]]},
   sanctuary:{map:'sanctuary',S0:1000,lat:28.5306,lng:83.878,base:3500,start:[2660,-396,-1.5],road0:[2693,-400],exit:[36,-2],title:['Machhapuchhre Base Camp','3,700 m · Annapurna is just ahead'],
     places:[['Machhapuchhre Base Camp',2850,-480],['Annapurna Sanctuary',1500,-200],['Annapurna Base Camp',0,0]]},
   nayapul:{map:'nayapul',S0:1400,lat:28.3093,lng:83.7747,start:[-503,-758,0.1],road0:[-503,-758],exit:[800,880],title:['Nayapul','1,010 m · the trek starts here'],
@@ -2098,7 +2103,7 @@ function nextStretch(){ /* the mission, stretch by stretch */
   travelTo(A.out,B.in,B.name,B.ch,function(){if(B.hour!==undefined)setHour(B.hour);startScene(B.ch,{mission:true,mounted:mo});});
 }
 var STRETCHES=[
-  {ch:5,in:[28.2076,83.9574],out:[28.2209,83.9573],name:'Pokhara'},
+  {ch:5,in:[28.2076,83.9574],out:[28.2176,83.9769],name:'Pokhara'},
   {ch:7,in:[28.2985,83.7679],out:[28.3173,83.7829],name:'Nayapul to Birethanti',hour:9.2},
   {ch:8,in:[28.4016,83.8243],out:[28.4257,83.8195],name:'Jhinu bridge to Chhomrong',hour:15.6},
   {ch:6,in:[28.5247,83.9036],out:[28.5306,83.8780],name:'Machhapuchhre Base Camp',hour:DAWN}];

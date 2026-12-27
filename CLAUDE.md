@@ -64,7 +64,7 @@ Step 13 also holds: waterfalls, big hills, stone steps, wooden and stone homesta
 ## What exists today (version 9)
 
 - Step 1, done: Pokhara is 6.4 by 6.4 km at true size, with 25,688 houses and 316 km of roads and paths: the whole of Fewa Lake, Damside, the Peace Pagoda, Khapaudi, Pame and Sarangkot. It is cut into 64 map files and loaded near the player only.
-- Step 2, mostly: the full 86 km line, with three real stretches on the way: Nayapul to Birethanti, the Jhinu bridge to Chhomrong, and the Sanctuary up to ABC. A travel card covers the gaps.
+- Step 2, done: the full 86 km line. In Pokhara the trail follows Lakeside road, Hallan Chowk and the road to Zero Kilometer. Then three real stretches on the way: Nayapul to Birethanti, the Jhinu bridge to Chhomrong, and the Sanctuary up to ABC. A travel card covers the gaps.
 - Step 4, partly: real 3D peaks on the trek, a drawn range behind Pokhara.
 - Step 5, mostly: the 30 minute day, starting before sunrise.
 - Step 7, partly: wind, hooves, bells, water, birds, crickets, distant music. Few people, almost no animals or traffic.
