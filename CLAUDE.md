@@ -61,7 +61,7 @@ A momo seller sends you to a grandfather who never reached base camp. He gives y
 
 Step 13 also holds: waterfalls, big hills, stone steps, wooden and stone homestays, trekkers, tourists and locals walking both ways, chickens; homestays as save points (rest, eat dal bhat, the game saves, you wake to a new view); snow that starts to fall near the top; danger from Himalayan black bears and snow leopards (tigers do not live up there).
 
-## What exists today (version 20)
+## What exists today (version 21)
 
 - Step 1, done: Pokhara is 6.4 by 6.4 km at true size, with 25,688 houses and 316 km of roads and paths: the whole of Fewa Lake, Damside, the Peace Pagoda, Khapaudi, Pame and Sarangkot. It is cut into 64 map files and loaded near the player only.
 - Step 2, done: the full 86 km line. In Pokhara the trail follows Lakeside road, Hallan Chowk and the road to Zero Kilometer. Then three real stretches on the way: Nayapul to Birethanti, the Jhinu bridge to Chhomrong, and the Sanctuary up to ABC. A travel card covers the gaps.
@@ -76,6 +76,8 @@ Step 13 also holds: waterfalls, big hills, stone steps, wooden and stone homesta
 - Step 12, built (the private test with a friend is still the owner's to do): search for `PHOTO MODE` (C or the camera button; `state.mode` is 'photo', the world holds still, `photoFrame` moves the camera, `takePhoto` draws the picture, `savePhoto` uses the `downloads` capability on claude.ai and a normal download elsewhere) and `THUMB STICK` (`input.steer` is how far it leans; body class `touch` swaps the buttons for the stick). `tests/phone.js` checks both on three screens.
 - Step 13, the ending, done: search for `THE ENDING`. `PLACE` is where the old photo was taken. `mission.end` = {phase, t, h}: match, there, tie, tying, wind; `endingSim` moves it, `endingCamera` and `showEnding` draw it. The words are in `STORY.end`. `gust` makes every prayer flag blow harder. If the land at base camp changes, take the photo again: `node tools/old_photo.js /tmp/raw.png && python3 tools/old_photo.py /tmp/raw.png maps/photo.jpg`. `cragMap` paints rock and snow on high ground, `lodgeTexture` gives the hills stone and wooden houses. `tests/ending.js` plays it.
 - Step 13, homestays and saving, done: search for `HOMESTAYS AND SAVING`. `STORY.homes` lists them; `placeHomes` finds a flat spot, `buildHomes` adds porch, sign and host; `mission.rest` = {t, home} is the night's sleep. `saveRecord` is the one plain record that is saved: in localStorage, and on claude.ai also in the `db` capability under the player's own private path. Saved after every night, at the start of each stretch and after each story talk; `continueGame` and `putSave` bring it back. `tests/home.js` checks it.
+- Step 13, the trail, done: `buildSteps` lays stone slabs on the footpaths near the trail; `findFalls` lets water run down the real slopes and keeps the four best waterfalls you can see from the trail, `buildFalls` draws them. Search for `BEARS AND SNOW LEOPARDS`: `WILD.a` is one plain record (rest, look, chase, leave, gone), `WILD_AT` says where. Slow riding or standing still is safe; running gets you caught, and you wake at a homestay. `tests/wild.js` checks it.
+- All 13 steps are built. Left for the owner: a real test with a friend and on a phone, checking the Nepali lines, recording voices, and the later choice of a public website.
 
 ## How the code works
 

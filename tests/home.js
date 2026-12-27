@@ -5,9 +5,9 @@ for(const c of [7,8,6]){await p.evaluate(c=>{__g.setHour(17);__g.startScene(c,{m
  const hs=await p.evaluate(()=>__g.CITY.homes.map(h=>[Math.round(h.x),Math.round(h.y),h.en]));ok('homes in '+c,hs.length===(c===7?1:2),JSON.stringify(hs));
  for(let i=0;i<hs.length;i++){await p.evaluate(async i=>{const h=__g.CITY.homes[i],q=__e('homeAt')(h,13,-2);await goTo(q[0],q[1],(h.h*180/Math.PI+180)%360);step(60)},i);await g.shot('lk_hm_'+n++);
   let r=await p.evaluate(()=>[__g.eAction(),document.getElementById('err').textContent]);ok(hs[i][2]+' talk',r[0]==='talk',r);
-  const near=await p.evaluate(i=>{const h=__g.CITY.homes[i],q=__e('homeAt')(h,8.6,1.4);return [__g.cityFree(q[0],q[1],0.6),+(h.y0-__g.cityY(q[0],q[1])).toFixed(1)]},i);ok(' wake spot is free',near[0],near[1]);
+  const near=await p.evaluate(i=>{const h=__g.CITY.homes[i],q=__e('wakeSpot')(h);return [__g.cityFree(q[0],q[1],0.6),+(h.y0-__g.cityY(q[0],q[1])).toFixed(1)]},i);ok(' wake spot is free',near[0],near[1]);
   for(let k=0;k<4;k++){await p.keyboard.press('KeyE');await g.step(20);if(k===1&&i===0)await g.shot('lk_hm_'+n++)}
-  r=await p.evaluate(()=>[!!__g.state.mission.rest,__g.state.mission.talk]);ok(' goes to bed',r[0]&&!r[1]);await g.step(100);await g.step(200);await g.shot('lk_hm_'+n++);await g.step(330);
+  r=await p.evaluate(()=>[!!__g.state.mission.rest,__g.state.mission.talk]);ok(' goes to bed',r[0]&&!r[1]);await g.step(100);await g.step(270);await g.shot('lk_hm_'+n++);await g.step(260);
   r=await p.evaluate(()=>({rest:__g.state.mission.rest,h:__g.worldClock.hour,on:__g.state.mission.on,s:localStorage.getItem('trekking-in-nepal'),mode:__g.state.mode,err:document.getElementById('err').textContent}));ok(' morning',!r.rest&&r.h>6&&r.h<7&&r.on&&r.s&&!r.err,r.h);}}
 const s0=await p.evaluate(()=>JSON.parse(localStorage.getItem('trekking-in-nepal')));ok('save says where',s0.z===6,s0.place);
 await p.close();const q=await g.more();await q.step(3);const t=await q.p.evaluate(()=>{const b=document.getElementById('continueBtn');return [!b.classList.contains('hidden'),b.textContent]});ok('continue button after reload',t[0],t[1]);await q.shot('lk_hm_title');
