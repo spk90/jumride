@@ -696,15 +696,19 @@ function flagCloth(){
   var t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;return t;
 }
 function addFlag(x,y,z,ry,ci){flagDefs.push([x,y,z,ry,ci]);}
-function buildFlags(){
-  if(!flagDefs.length)return;
+function flagMaterial(){
   var m=new THREE.MeshBasicMaterial({map:flagCloth(),side:THREE.DoubleSide});
   m.onBeforeCompile=function(sh){
-    sh.uniforms.uT=uTime;
-    sh.vertexShader='uniform float uT;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+    sh.uniforms.uT=uTime;sh.uniforms.uG=gust;
+    sh.vertexShader='uniform float uT;uniform float uG;\n'+sh.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nfloat fw=1.0-uv.y;float fp=instanceMatrix[3][0]*1.7+instanceMatrix[3][2]*1.3;'
-      +'transformed.z+=fw*(.15*sin(uT*5.2+fp+uv.x*3.0)+.13*sin(uT*1.1+fp*.2)+.1);transformed.y+=fw*fw*.07;');
+      +'transformed.z+=fw*(.15*sin(uT*5.2+fp+uv.x*3.0)+.13*sin(uT*1.1+fp*.2)+.1+.22*uG)+uG*fw*(.1*sin(uT*9.1+fp*2.+uv.x*4.5)+.05*sin(uT*14.3+fp*3.+uv.y*5.));transformed.y+=fw*fw*(.07+.16*uG);');
   };
+  return m;
+}
+function buildFlags(){
+  if(!flagDefs.length)return;
+  var m=flagMaterial();
   var im=new THREE.InstancedMesh(new THREE.PlaneGeometry(0.62,0.5,3,2),m,flagDefs.length),d=new THREE.Object3D(),c=new THREE.Color();
   flagDefs.forEach(function(f,i){d.position.set(f[0],f[1],f[2]);d.rotation.set(0,f[3],0);d.updateMatrix();
     im.setMatrixAt(i,d.matrix);im.setColorAt(i,c.setHex(FLAG_COLORS[f[4]%5]));});
@@ -1299,11 +1303,25 @@ function gridTiles(a,kinds,nx,ny,x0,y0,g,q,T,skip,mat){
     var m=new THREE.Mesh(geo,mat);m.receiveShadow=true;world.add(m);
   }
 }
+/* high ground close up: the grain is laid on from three sides, so cliffs do not smear, and the snow has a real edge */
+var CRAG_V='varying vec3 vWP;varying vec3 vWN;\n',CRAG_V2='#include <begin_vertex>\nvWP=position;vWN=normal;';
+function cragMap(snowy){return 'vec3 cn=abs(normalize(vWN));vec3 cw=cn*cn*cn*cn;cw/=cw.x+cw.y+cw.z;'
+  +'vec3 g1=texture2D(map,vWP.zy*vec2(.017,.034)).rgb*cw.x+texture2D(map,vWP.xz*.03).rgb*cw.y+texture2D(map,vWP.xy*vec2(.017,.034)).rgb*cw.z;'
+  +'float g2=texture2D(map,vWP.xz*.0041+vWP.y*.003).g;float steep=1.-smoothstep(.55,.86,cn.y);'
+  +'float ck=smoothstep(.30,.52,g1.g/(g2+.25));vec3 dt=mix(vec3(.72+.5*g1.g),vec3(.42+.75*ck),steep);diffuseColor.rgb*=dt*(.78+.45*g2);'
+  +'float led=sin((vWP.y+g2*46.)*.34)*.5+.5;diffuseColor.rgb*=1.-steep*.2*led*led;'
+  +(snowy?'float sn=min((vWP.y-1010.)/560.,1.05+(vWP.y-1400.)*.00022)+(g2-.62)*2.6+(g1.g-.6)*1.1+(cn.y-.8)*3.;diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.80,.86,.97),vec3(.95,.95,.98),smoothstep(.35,.8,g2+.35*(g1.g-.5))),smoothstep(.0,.16,sn));':'');}
+function cragMaterial(snowy){
+  var m=new THREE.MeshLambertMaterial({vertexColors:true,map:grainTex});
+  m.onBeforeCompile=function(s){s.vertexShader=CRAG_V+s.vertexShader.replace('#include <begin_vertex>',CRAG_V2);
+    s.fragmentShader=CRAG_V+s.fragmentShader.replace('#include <map_fragment>','').replace('#include <color_fragment>','#include <color_fragment>\n'+cragMap(snowy));};
+  return m;
+}
 function peakMaterial(){ /* real peaks: first light catches the summits while the valley is still dark */
-  var m=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true});
+  var m=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true,map:grainTex});
   m.onBeforeCompile=function(s){s.uniforms.rs=DAYN.rs;s.uniforms.line=DAYN.line;s.uniforms.warm=DAYN.warm;s.uniforms.gold=DAY.snowLit;
-    s.vertexShader='varying vec3 vWP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWP=position;');
-    s.fragmentShader='varying vec3 vWP;uniform vec3 rs;uniform float line;uniform float warm;uniform vec3 gold;\n'+s.fragmentShader.replace('#include <opaque_fragment>',
+    s.vertexShader=CRAG_V+s.vertexShader.replace('#include <begin_vertex>',CRAG_V2);
+    s.fragmentShader=CRAG_V+'uniform vec3 rs;uniform float line;uniform float warm;uniform vec3 gold;\n'+s.fragmentShader.replace('#include <map_fragment>','').replace('#include <color_fragment>','#include <color_fragment>\n'+cragMap(true)).replace('#include <opaque_fragment>',
       'float ly=line*4200.+300.;float up=smoothstep(ly-250.,ly+350.,vWP.y);vec3 wn=normalize(cross(dFdx(vWP),dFdy(vWP)));float gl=max(dot(wn,rs),0.);'
       +'outgoingLight=mix(outgoingLight,diffuseColor.rgb*pow(gold,vec3(2.4))*(.3+.95*gl),up*warm*.92*smoothstep(0.,.4,gl));\n#include <opaque_fragment>');};
   return m;
@@ -1311,7 +1329,7 @@ function peakMaterial(){ /* real peaks: first light catches the summits while th
 function buildCityGround(){
   var C=loadCity(),D=CITY_DATA;if(!grainTex)grainTex=noiseTexture(256,150,300,true,8);
   var m=new THREE.MeshLambertMaterial({vertexColors:true,map:grainTex}),x1=D.x0+D.g*(D.nx-1),y1=D.y0+D.g*(D.ny-1);
-  if(D.valley)m=fieldMaterial();
+  if(D.valley)m=fieldMaterial();else if(D.alpine)m=cragMaterial(true);
   if(D.tile){startTiles();buildMid();gridTiles(C.ch,C.ck,D.cnx,D.cny,D.cx0,D.cy0,D.cg,D.cq,40,function(x,y){return x>=D.x0&&x<x1&&y>=D.y0&&y<y1;},m);buildFar();return;}
   gridTiles(C.h,C.k,D.nx,D.ny,D.x0,D.y0,D.g,D.q||50,D.alpine?50:34,null,m);
   if(D.mh){var mx=D.mx0+D.mg*(D.mnx-1),my=D.my0+D.mg*(D.mny-1);
@@ -1384,6 +1402,19 @@ function facadeTexture(){ /* 8 windows wide, 6 floors, then 2 rows of shops. 1 c
   e.globalAlpha=0.75;night2.forEach(function(q){e.drawImage(cv,q[0],q[1],112,104,q[0],q[1],112,104);});
   var t3=new THREE.CanvasTexture(ev);t3.colorSpace=THREE.SRGBColorSpace;t3.wrapS=THREE.RepeatWrapping;t2.night=t3;return t2;
 }
+function lodgeTexture(){ /* the hills: dry stone or white walls below, wooden boards above, painted window frames. Same cells as facadeTexture */
+  var t=facadeTexture(),cv=t.image,x=cv.getContext('2d'),r=mulberry32(52),i,j,k,q;
+  for(j=1.98;j<8;j=Math.floor(j)+1){var row=Math.round(j),Y=row===2?256:row*128,ty=row%3;
+    for(i=0;i<8;i++){var X=i*128;x.save();x.beginPath();x.rect(X,Y,128,128);
+      x.rect(X+26,Y+22,76,row&&84);x.clip('evenodd');
+      if(ty===1){x.fillStyle='#8b8377';x.fillRect(X,Y,128,128);for(k=0;k<8;k++)for(q=-1;q<5;q++){var g=130+r()*62|0;x.fillStyle='rgb('+(g+8)+','+g+','+(g-14)+')';x.fillRect(X+q*30+(k%2)*14+r()*4,Y+k*16+1,26+r()*4-2,13.5);}}
+      else if(ty===2){for(k=0;k<8;k++){var b=112+r()*26|0;x.fillStyle='rgb('+(b+26)+','+(b-14)+','+(b-52)+')';x.fillRect(X,Y+k*16,128,15);x.fillStyle='#4c2f1c';x.fillRect(X,Y+k*16+15,128,1.4);}}
+      else{x.fillStyle='#efe6d6';x.fillRect(X,Y,128,128);x.fillStyle='#b5673d';x.fillRect(X,Y+92,128,36);}
+      x.restore();x.strokeStyle=['#2f6d9c','#8a4a24','#2f7d6b'][ty];x.lineWidth=7;x.strokeRect(X+29,Y+23,70,(i+row*3)%5===4?88:68);
+    }}
+  x.fillStyle='#f4efe6';x.fillRect(0,256,16,128);   /* the plain bit that roofs and awnings use */
+  t.needsUpdate=true;return t;
+}
 var HPAINT=[0xf0dcc0,0xe9cfa0,0xe6b84e,0xd98a6a,0x9cc0bc,0xc98a92,0xa9b98a,0xf3ead8,0x9fb2cc,0xe8e0d2,0xd9b08a,0xc9c1b4],HROOF=[0x9f978b,0x9f978b,0xb0a698,0xa35a42,0x5f86a6,0x8a8f8c];
 /* builds one house into o (walls, roof) and fineOf() (shop front, awnings, balconies); r = its own dice, sq = signs, tank = water tanks */
 function housePart(b,r,o,fineOf,sq,tank){
@@ -1394,11 +1425,15 @@ function housePart(b,r,o,fineOf,sq,tank){
     c.setHex(paints[Math.floor(r()*paints.length)]).multiplyScalar(0.86+r()*0.2);
     var old=!isValley()&&!isAlpine()&&n===4&&b.f<5&&Math.min(Math.hypot(p[1][0]-p[0][0],p[1][1]-p[0][1]),Math.hypot(p[2][0]-p[1][0],p[2][1]-p[1][1]))>4.5&&r()<0.17;   /* an old brick house with a tiled roof */
     if(old)c.setHex([0xa3695a,0x965d4f,0xab7461][Math.floor(r()*3)]);
+    var hill=isValley()||isAlpine();if(hill)c.setHex([0xffffff,0xf4e8d4,0xe9f1f4,0xf6dfc0][Math.floor(r()*4)]);
     var row=Math.floor(r()*(7-b.f)),bay=Math.floor(r()*8);
     for(i=0;i<n;i++){
       var a=p[i],d=p[(i+1)%n],ex=d[0]-a[0],ey=d[1]-a[1],l=Math.hypot(ex,ey);if(l<0.05)continue;
       var nr=[ey/l,-ex/l],nb=Math.max(1,Math.round(l/3)),u0=(bay+i*3)/8,u1=u0+nb/8;if(l<1.7)u1=u0+0.012;
-      quad(o,a,d,b.lo,b.lo,b.top,b.top,nr,u0,u1,row/8+(b.lo-b.base)/24,row/8+(b.top-b.base)/24,c);
+      if(hill){ /* a lodge stands on a dry stone foot */
+        quad(o,a,d,b.lo,b.lo,b.base+0.02,b.base+0.02,nr,u0,u1,0.38,0.38+Math.min(0.11,(b.base-b.lo)/24),rc.setHex(0xb8b2a8));
+        quad(o,a,d,b.base,b.base,b.top,b.top,nr,u0,u1,row/8,row/8+(b.top-b.base)/24,c);
+      }else quad(o,a,d,b.lo,b.lo,b.top,b.top,nr,u0,u1,row/8+(b.lo-b.base)/24,row/8+(b.top-b.base)/24,c);
       if(i===b.front){
         var yg=Math.max(cityY(a[0]+nr[0],a[1]+nr[1]),cityY(d[0]+nr[0],d[1]+nr[1])),f=fineOf(),a2=[a[0]+nr[0]*0.07,a[1]+nr[1]*0.07],d2=[d[0]+nr[0]*0.07,d[1]+nr[1]*0.07];
         var su=Math.floor(r()*8)/8,sv=r()<0.5?6/8:7/8,white=_cg.setHex(0xffffff);
@@ -1422,8 +1457,8 @@ function housePart(b,r,o,fineOf,sq,tank){
         
       }
     }
-    if(isValley()&&n===4||old){ /* village roofs have two slopes, slate or painted tin */
-      rc.setHex([0x6f7680,0x5f86b0,0x7c8590,0x4a7fb4,0x8c5a44,0x66707a][Math.floor(r()*6)]).multiplyScalar(0.85+r()*0.25);if(old)rc.setHex([0x86503e,0x774638,0x925c48][Math.floor(r()*3)]);
+    if(hill&&n===4||old){ /* village roofs have two slopes, slate or painted tin */
+      rc.setHex((isAlpine()?[0x3f78b4,0x4a86c0,0x3f78b4,0x3f8f6a,0x4a86c0,0x6f7680]:[0x6f7680,0x5f86b0,0x7c8590,0x4a7fb4,0x8c5a44,0x66707a])[Math.floor(r()*6)]).multiplyScalar(0.85+r()*0.25);if(old)rc.setHex([0x86503e,0x774638,0x925c48][Math.floor(r()*3)]);
       var l0=Math.hypot(p[1][0]-p[0][0],p[1][1]-p[0][1]),l1=Math.hypot(p[2][0]-p[1][0],p[2][1]-p[1][1]),s0=l0>=l1?0:1,A=[0,1,2,3].map(function(z){return p[(s0+z)%4];}),sp=Math.min(l0,l1),rise=Math.min(old?3.4:2.6,sp*(old?0.34:0.3)),ln=Math.max(l0,l1);
       var ul=[(A[1][0]-A[0][0])/ln,(A[1][1]-A[0][1])/ln],us=[(A[2][0]-A[1][0])/sp,(A[2][1]-A[1][1])/sp],ov=old?0.95:0.55;
       function rp(i,o,side){return [A[i][0]+ul[0]*o+us[0]*side,A[i][1]+ul[1]*o+us[1]*side];}
@@ -1452,7 +1487,7 @@ function buildHouses(){ /* the valleys: all houses at once, in tiles so that wha
     var q=k.split(',');CITY.tiles.push({m:g,f:f,x:+q[0]*T,y:+q[1]*T,T:T});});
   world.add(tankMesh(tank));
 }
-function newHouseMat(){var ft=facadeTexture();return houseMat=new THREE.MeshLambertMaterial({vertexColors:true,map:ft,emissive:0xffffff,emissiveMap:ft.night,emissiveIntensity:0});}
+function newHouseMat(){var ft=isValley()||isAlpine()?lodgeTexture():facadeTexture();return houseMat=new THREE.MeshLambertMaterial({vertexColors:true,map:ft,emissive:0xffffff,emissiveMap:ft.night,emissiveIntensity:0});}
 function tankMesh(tank){ /* black water tanks on the roofs */
   var g=partGeo([[new THREE.CylinderGeometry(0.62,0.66,1.15,8),0x2b2b2e,0,0.95,0,1,1,1],[new THREE.BoxGeometry(1.5,0.4,1.5),0xb7ada0,0,0.2,0,1,1,1]]),d=new THREE.Object3D();
   var im=new THREE.InstancedMesh(g,new THREE.MeshLambertMaterial({vertexColors:true}),Math.max(1,tank.length));
@@ -2042,10 +2077,10 @@ function buildSanctuary(){
   [[C.mainL-26,3.4],[C.mainL-14,-3.6],[C.mainL-34,-4],[20,4]].forEach(function(p,j){person(putMain(null,p[0],p[1],0.5),j%2?'w':'m');});
   q=putMain(null,16,-4.6,1.8);makeSign(q.s,q.dx,'Machhapuchhre Base Camp','3,700 m').rotation.y=-q.h;
   q=putMain(null,C.mainL-20,4.4,1.8);makeSign(q.s,q.dx,'Annapurna Base Camp','4,130 m').rotation.y=-q.h;
-  buildSigns();
+  buildSigns();buildPlace();
   var rocks=[],gr=[],big=[];
   for(i=0;i<2600;i++){var on=mainAt(rand(0,C.mainL),0),x=on.dx+rand(-90,90),y=on.s-CITY_S0+rand(-90,90),ns=nearestStreet(x,y).d,r=rng();
-    if(ns<2.6||!cityFree(x,y,1.2))continue;
+    if(ns<2.6||!cityFree(x,y,1.2)||Math.hypot(x-placeSpot(6,0)[0],y-placeSpot(6,0)[1])<9)continue;
     if(r<0.2){rocks.push([y+CITY_S0,x]);if(ns<30)colliders.push({s:y+CITY_S0,dx:x,r:0.75});}else if(r<0.24&&ns>9){big.push([y+CITY_S0,x]);colliders.push({s:y+CITY_S0,dx:x,r:2.6});}else if(cityY(x,y)<620)gr.push([y+CITY_S0,x]);}
   plant(rockGeo(),rocks,0.45,1.1,[0xffffff,0xe8dfd4,0xcfcad2],true,0.1,150);
   plant(rockGeo(),big,2,3.6,[0xffffff,0xe8dfd4,0xcfcad2],true,0.15,330);
@@ -2201,7 +2236,7 @@ function travelTo(a,b,title,ch,build){ /* a, b: [lat,lng]; ch: the next stretch;
 function nextStretch(){ /* the mission, stretch by stretch */
   var i=STRETCHES.findIndex(function(q){return q.ch===state.chapter;}),A=STRETCHES[i],B=STRETCHES[i+1],mo=state.mounted;
   if(!B){winGame();return;}
-  travelTo(A.out,B.in,i?B.name:'End of chapter 1 · '+B.name,B.ch,function(){if(B.hour!==undefined)setHour(B.hour);var had=state.mission;startScene(B.ch,{mission:true,mounted:mo});['step','photo','flag','momo'].forEach(function(k){state.mission[k]=had[k];});showGoal();});
+  travelTo(A.out,B.in,i?B.name:'End of chapter 1 · '+B.name,B.ch,function(){if(B.hour!==undefined)setHour(B.hour);var had=state.mission;startScene(B.ch,{mission:true,mounted:mo});['step','photo','flag','momo'].forEach(function(k){state.mission[k]=had[k];});storyGoal();showGoal();});
 }
 var STRETCHES=[
   {ch:5,in:[28.2076,83.9574],out:[28.2176,83.9769],name:'Pokhara'},
@@ -2218,12 +2253,11 @@ function signSet(){return isValley()?TRAIL_SIGNS:SIGNS;}
    Free roam comes first. After MISSION.after seconds of play (or when you
    reach the end of town) a picture card asks. Saying yes lights the trail. */
 var MISSION={after:60,again:90,
-  title:'Annapurna Base Camp',ask:'Carry a prayer flag to the mountains?',yes:'Go!',no:'Keep exploring',
-  roadEnd:{title:'Annapurna Base Camp',sub:'4,130 metres. You rode here from Pokhara. Tying your prayer flag here is the next part to be built.'}};
+  title:'Annapurna Base Camp',ask:'Carry a prayer flag to the mountains?',yes:'Go!',no:'Keep exploring'};
 function newMission(){return {on:false,offer:false,wait:MISSION.after,step:0,talk:null,momo:false,photo:false,flag:false};}
 function missionSim(dt){ /* simulation: when to ask, and when the end of the road is reached */
   var m=state.mission;
-  if(!isTown()||m.talk)return;
+  if(!isTown()||m.talk||m.end||m.done)return;
   var atEnd=Math.hypot(state.dx-CITY.nodes[CITY.goal].x,state.s-CITY_S0-CITY.nodes[CITY.goal].y)<12;
   if(!m.on){
     m.wait-=dt;
@@ -2261,14 +2295,23 @@ var STORY={
   steps:[{who:'momo',icon:'🥟',np:'मोमो दिदीलाई भेट्नुहोस्',en:'Follow the glow to the momo stall'},
     {who:'grandpa',icon:'🌳',np:'पिपलमुनि हजुरबालाई भेट्नुहोस्',en:'Find Grandfather under the pipal tree'},
     {leave:true,icon:'🏔️',np:'नयाँपुलतिर जानुहोस्',en:'Follow the road to the mountains'},
-    {trek:true,icon:'🏔️',np:'अन्नपूर्ण बेस क्याम्प जानुहोस्',en:'Carry the flag to Annapurna Base Camp'}],
+    {trek:true,icon:'🏔️',np:'अन्नपूर्ण बेस क्याम्प जानुहोस्',en:'Carry the flag to Annapurna Base Camp'},
+    {trek:true,icon:'🖼️',np:'फोटोको ठाउँ खोज्नुहोस्',en:'Find the place in the old photo'}],
+  end:{ /* at base camp */
+    match:{np:'फोटोसँग मिलाउनुहोस्',en:'Turn until the view fits the photo'},
+    there:{id:'end1',np:'यही ठाउँ हो, हजुरबा।',en:'This is the place, Grandfather.'},
+    tie:{np:'लुङ्दर बाँध्नुहोस्',en:'Tie his prayer flag'},
+    wind:[{id:'end2',np:'हजुरबा, हामी आइपुग्यौँ।',en:'Grandfather, we made it.'},
+      {id:'end3',np:'हावाले तपाईंको प्रार्थना लैजाँदैछ।',en:'The wind is carrying your prayer.'}],
+    title:'You did it for Grandfather',sub:'Annapurna Base Camp, 4,130 metres. His flag flies here now, looking at Fishtail.'},
   items:{momo:'Hot momos. Full of strength!',photo:'You have Grandfather’s photo',flag:'You have Grandfather’s prayer flag'}
 };
 /* ---- simulation: where the story is. mission.step counts the steps, mission.talk is the line you are on ---- */
 function inPokhara(){return isTown()&&!isValley()&&!isAlpine();}
-function storyStep(){var m=state.mission;return m.on?inPokhara()?STORY.steps[Math.min(m.step||0,2)]:STORY.steps[3]:null;}
+function storyStep(){var m=state.mission;return m.on?inPokhara()?STORY.steps[Math.min(m.step||0,2)]:STORY.steps[isAlpine()?4:3]:null;}
 function storyPerson(id){for(var i=0;i<villagers.length;i++)if(villagers[i].id===id)return villagers[i];return null;}
 function storyGoal(){ /* the glow leads to whoever is next, then out of town */
+  if(isAlpine()&&state.mission.on){setGoal(PLACE.x,PLACE.y,3);CITY.tip=[PLACE.x,PLACE.y];missionLook(false);return;}
   if(!inPokhara())return;var s=storyStep(),v=s&&s.who&&storyPerson(s.who);
   if(v){setGoal(v.dx,v.s-CITY_S0,3);CITY.tip=[v.dx,v.s-CITY_S0];}else setGoal(CITY_EXIT[0],CITY_EXIT[1],0);
   missionLook(false);
@@ -2329,6 +2372,80 @@ function talkCamera(gy){ /* over your shoulder, at the one who is talking; or aw
   return true;
 }
 
+/* ================= THE ENDING =================
+   PLACE is where the old photo was taken: hold it up, turn until it fits,
+   then tie the flag. mission.end = {phase, t, h}: h is how far you still have to turn.
+   phases: match, there, tie, tying, wind. */
+var PLACE={x:120,y:40,up:2,head:119*Math.PI/180,pitch:6*Math.PI/180,fov:44};
+function atPlace(){var m=state.mission;return isAlpine()&&m.on&&!m.end&&state.mode==='playing'&&Math.abs(state.speed)<9&&Math.hypot(state.dx-PLACE.x,state.s-CITY_S0-PLACE.y)<17;}
+function placeSpot(f,r){return [PLACE.x+Math.sin(PLACE.head)*f+Math.cos(PLACE.head)*r,PLACE.y+Math.cos(PLACE.head)*f-Math.sin(PLACE.head)*r];}
+function startMatch(){
+  var m=state.mission,off=angleDiff(state.rel,PLACE.head),q=placeSpot(-6,4);m.photo=m.flag=true;
+  if(state.mounted||horseGap()<30)state.horseSpot={s:q[1]+CITY_S0,dx:q[0],rel:PLACE.head};
+  state.mounted=false;state.wantOff=false;state.hopT=0;state.speed=0;state.gallop=false;state.s=PLACE.y+CITY_S0;state.dx=PLACE.x;state.rel=PLACE.head;
+  m.end={phase:'match',t:0,h:(off<0?-1:1)*clamp(Math.abs(off),0.6,1.5),near:0};
+  if(!Object.keys(NET.friends).length&&(worldClock.hour<6.2||worldClock.hour>17.6))setHour(6.6);   /* nobody can match a photo in the dark: you wait for first light */
+  emitSim('ending',{phase:'match'});
+}
+function angleDiff(a,b){var d=(a-b)%(Math.PI*2);return d>Math.PI?d-Math.PI*2:d<-Math.PI?d+Math.PI*2:d;}
+function turnPhoto(rad){var e=state.mission.end;if(e&&e.phase==='match')e.h=clamp(e.h+rad,-1.7,1.7);}
+function tieFlag(){var e=state.mission.end;if(!e||e.phase!=='tie')return;endPhase('tying');}
+function endPhase(ph){var e=state.mission.end;e.phase=ph;e.t=0;if(ph==='tie'){var q=placeSpot(3.7,0);state.dx=q[0];state.s=q[1]+CITY_S0;}emitSim('ending',{phase:ph});}
+function endingSim(dt){
+  var m=state.mission,e=m.end;if(!e)return false;
+  e.t+=dt;state.speed=0;
+  if(e.phase==='match'){
+    turnPhoto(steer()*0.75*dt);if(e.t>14)e.h*=1-Math.min(1,dt*0.5);       /* a little help after a while */
+    if(Math.abs(e.h)<0.09){e.near+=dt;e.h*=1-Math.min(1,dt*4);if(e.near>0.45)endPhase('there');}else e.near=0;
+  }else if(e.phase==='there'&&e.t>6)endPhase('tie');
+  else if(e.phase==='tying'&&e.t>2.8)endPhase('wind');
+  else if(e.phase==='wind'&&e.t>15){m.end=null;m.on=false;m.done=true;m.asked=true;emitSim('win',{});}
+  return true;
+}
+/* ---- on screen ---- */
+var gust={value:0},tieRope=null,endFov=0;
+function buildPlace(){ /* two poles on stone heaps, one on each side of the view in the photo */
+  tieRope=new THREE.Group();var i,wood=mat(0x6d5a48,1);
+  var A=placeSpot(5.4,-4.7),B=placeSpot(5.4,4.7),ya=cityY(A[0],A[1]),yb=cityY(B[0],B[1]),top=Math.max(ya,yb)+3.7;
+  [[A,ya],[B,yb]].forEach(function(q){var h=top-q[1]+0.2,po=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.09,h,7),wood);po.position.set(q[0][0],q[1]+h/2,-q[0][1]-CITY_S0);po.castShadow=true;world.add(po);
+    for(i=0;i<8;i++){var b=i/8*6.283,k=new THREE.Mesh(new THREE.DodecahedronGeometry(rand(0.3,0.52),0),mat([0x8d857d,0x7b736e,0xa1978c][i%3],1,true));k.position.set(q[0][0]+Math.cos(b)*0.5,q[1]+0.2,-q[0][1]-CITY_S0+Math.sin(b)*0.5);k.castShadow=true;world.add(k);}
+    colliders.push({s:q[0][1]+CITY_S0,dx:q[0][0],r:0.6});});
+  /* the rope and its flags grow from the left pole to the right one */
+  var n=13,L=Math.hypot(B[0]-A[0],B[1]-A[1]),ry=Math.atan2(B[1]-A[1],B[0]-A[0]),pts=[];
+  function at(t){return new THREE.Vector3(lerp(A[0],B[0],t),top-Math.sin(t*Math.PI)*0.75,-lerp(A[1],B[1],t)-CITY_S0);}
+  for(i=0;i<=26;i++)pts.push(at(i/26));
+  var line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x4a4038})),fl=new THREE.InstancedMesh(new THREE.PlaneGeometry(0.62,0.66,3,3),flagMaterial(),n),d=new THREE.Object3D(),c=new THREE.Color();
+  fl.frustumCulled=false;for(i=0;i<n;i++)fl.setColorAt(i,c.setHex(FLAG_COLORS[i%5]));
+  tieRope.add(line,fl);world.add(tieRope);
+  tieRope.grow=function(u){line.geometry.setDrawRange(0,Math.max(0,Math.ceil(u*27)));for(var i=0;i<n;i++){var t=(i+0.5)/n,k=clamp((u-t)*n*0.6,0.001,1),q=at(t);d.position.copy(q);d.position.y-=0.34*k;d.rotation.set(0,ry,0);d.scale.set(k,k,k);d.updateMatrix();fl.setMatrixAt(i,d.matrix);}fl.instanceMatrix.needsUpdate=true;tieRope.visible=u>0;};
+  tieRope.grow(0);
+}
+function endLine(l){$('endNp').textContent=l?l.np:'';$('endEn').textContent=l?l.en:'';$('endSay').classList.toggle('hidden',!l);if(l&&l.id)sayAloud(l.id);}
+function showEnding(ph){
+  var E=STORY.end;document.body.classList.toggle('talking',!!ph);document.body.classList.toggle('chat',!!ph);$('ending').classList.toggle('hidden',!ph);
+  if(!ph){endLine(null);if(state.mission.done){missionLook(false);setMountUI();}return;}
+  $('endAct').classList.toggle('hidden',ph!=='tie');$('endTurn').classList.toggle('hidden',ph!=='match');$('oldPhoto').classList.toggle('hidden',ph!=='match'&&ph!=='there');
+  endLine(ph==='match'?E.match:ph==='there'?E.there:ph==='tie'?E.tie:ph==='wind'?E.wind[0]:null);
+  if(ph==='match')$('oldPhoto').src=PHOTO_URL;
+  if(ph==='there'){sfxBell();thump(0.2);}
+  if(ph==='wind'){[523,659,784,1047].forEach(function(f,i){tone(f,2.4,'sine',0.07,null,i*0.22);});if(snd)playBuf(snd.temple,0.4,1,0,0.6);}
+}
+function endingCamera(dt){
+  var e=state.mission.end;if(!e){gust.value=Math.max(gust.value-dt*0.1,state.mission.done?0.35:0);return false;}
+  var ph=e.phase,W=window.innerWidth,H=window.innerHeight,ih=Math.min(H*0.62,W*0.94/1.5),k=ih/480,Y=cityY(PLACE.x,PLACE.y),fit=2*Math.atan(Math.tan(PLACE.fov*Math.PI/360)*H/ih)*180/Math.PI,f=62,h=PLACE.head,q,look=PLACE.pitch,y,first=ph==='match'||ph==='there',wide=Math.min(1.35,Math.max(1,1.35*H/W));
+  avatar.visible=avatar.visible&&!first;walkerG.visible=!first;if(beaconRing)beaconRing.visible=beacon.visible=false;if(trail)trail.visible=false;
+  if(first){var a=ph==='there'?smooth(2.2,5.4,e.t):0;q=[PLACE.x,PLACE.y];y=Y+PLACE.up;h+=ph==='match'?e.h:0;f=lerp(fit,62,a);
+    var im=$('oldPhoto');im.style.width=780*k+'px';im.style.left=W/2-390*k+'px';im.style.top=H*0.45-270*k+'px';im.style.opacity=ph==='match'?0.6+0.25*smooth(0.3,0.03,Math.abs(e.h)):(1-smooth(1.4,4.4,e.t));
+  }else{var u=ph==='wind'?smooth(0,11,e.t):0;q=placeSpot(lerp(-0.6,1.1,u),lerp(1.5,0,u)*(W<H?0.6:1));y=Y+lerp(2.3,1.75,u);look=lerp(0.03,0.15,u);f=62*wide;walkerG.visible=u<0.55;
+    tieRope.grow(ph==='tie'?0:ph==='tying'?e.t/2.5:1.2);if(ph==='wind'){gust.value=0.25+1.5*smooth(0.3,3,e.t)*(0.75+0.25*Math.sin(e.t*1.7));if(e.t>7&&$('endEn').textContent!==STORY.end.wind[1].en)endLine(STORY.end.wind[1]);if(Math.random()<dt*22){var w=placeSpot(rand(0,9),rand(-9,3));spawnParticles(w[0],cityY(w[0],w[1])+rand(1,4),-w[1]-CITY_S0,1,0xffffff,3.5,0.6,2.4,-0.2);}}}
+  _desired.set(q[0],Math.max(y,cityY(q[0],q[1])+1.2),-q[1]-CITY_S0);
+  if(ph==='match'||ph==='there'||e.t<0.05&&ph==='tie')camera.position.copy(_desired);else camera.position.lerp(_desired,Math.min(1,dt*2.4));
+  if(first)look-=Math.atan(0.1*Math.tan(f*Math.PI/360));   /* the photo is held a little above the middle */
+  camera.lookAt(camera.position.x+Math.sin(h)*Math.cos(look),camera.position.y+Math.sin(look),camera.position.z-Math.cos(h)*Math.cos(look));
+  if(Math.abs(camera.fov-f)>0.02){camera.fov=f;camera.updateProjectionMatrix();}
+  talkCam='end';return true;
+}
+
 /* ---- the glowing trail: one ribbon on the road, arrows flowing the right way ---- */
 var trail=null,trailU={uT:uTime,ps:{value:0},on:{value:0}};
 function buildGlowTrail(){
@@ -2358,7 +2475,7 @@ function missionLook(intro){
   var on=state.mission.on&&isSunset();
   document.body.classList.toggle('mission',on);
   document.body.classList.toggle('roam',isTown()&&!on);
-  document.body.classList.toggle('asked',!!state.mission.asked);
+  document.body.classList.toggle('asked',!!state.mission.asked&&!state.mission.done);
   if(trail)trail.visible=on;showGoal();
   if(isSunset()){beacon.visible=beaconRing.visible=on;
     var p=posAt(PATH.L-3,0,{}),ge=isCity()&&(CITY.tip?{x:CITY.tip[0],y:CITY.tip[1]}:CITY.nodes[CITY.goal]);beacon.scale.set(1,1,1);beaconRing.scale.set(1,1,1);if(CITY&&isCity()&&CITY.tip){beacon.scale.set(0.3,1,0.3);beaconRing.scale.set(0.36,0.36,1);}if(ge){beacon.position.set(ge.x,cityY(ge.x,ge.y)+42,-ge.y-CITY_S0);beaconRing.position.set(ge.x,cityY(ge.x,ge.y)+0.5,-ge.y-CITY_S0);}
@@ -4863,6 +4980,8 @@ function horseGap(){return Math.hypot(state.s-state.horseSpot.s,state.dx-state.h
 function eAction(){
   if(!isSunset()||state.mode!=='playing'||state.hopT>0||state.mission.offer)return '';
   if(state.mission.talk)return 'next';
+  if(state.mission.end)return state.mission.end.phase==='tie'?'tie':'';
+  if(atPlace())return 'match';
   if(talkTarget())return 'talk';
   if(state.veh)return 'leave';
   if(state.mounted)return 'off';
@@ -4874,6 +4993,9 @@ function doE(){
   var a=eAction();
   if(a==='talk')startTalk(talkTarget());
   else if(a==='next')nextLine();
+  else if(a==='match')startMatch();
+  else if(a==='tie')tieFlag();
+  else if(state.mission.end)return;
   else if(a==='off'){state.wantOff=true;state.gallop=false;}   /* the horse is reined in first, then you hop off */
   else if(a==='momo')eatMomo();
   else if(a==='take')takeVeh(nearVeh());
@@ -4948,7 +5070,7 @@ function setAvatar(){
   $('jumpCap').textContent=cfg.jumpCap;
 }
 function resetRun(){
-  LIFE.fill=2;hideOffer();hideTalk();togglePhoto(false);endOpening();state.guide=false;
+  LIFE.fill=2;hideOffer();hideTalk();showEnding(null);if(tieRope)tieRope.grow(0);togglePhoto(false);endOpening();state.guide=false;
   resetPlayerRecord(state.player);
   simEvents.length=0;
   if(PATH.ch.theme==='sunset'&&state.ride==='horse'){
@@ -5298,13 +5420,15 @@ function winGame(){
   var totalFlags=collectibles.filter(function(c){return c.type==='flag';}).length;
   var score=state.flags/Math.max(1,totalFlags)+(state.hearts/3)*0.5+(state.time<170?0.5:state.time<240?0.3:0.1);
   $('endRank').textContent=score>1.55?'Himalaya Legend':score>1.25?'Mountain Rider':score>0.95?'Trail Pro':'Happy Traveller';
-  if(state.mission.on){$('endTitle').textContent=MISSION.roadEnd.title;$('endSub').textContent=MISSION.roadEnd.sub;$('endRoute').textContent='Annapurna Base Camp mission';}
+  var told=state.chapter===6&&state.mission.done;$('endStats').classList.toggle('hidden',told);$('endOverlay').classList.toggle('story',told);
+  if(told){$('endTitle').textContent=STORY.end.title;$('endSub').textContent=STORY.end.sub;$('endRoute').textContent='The end';}
   var nextBtn=$('nextBtn');
   if(state.chapter===0){nextBtn.textContent='Chapter 1: Pokhara → ABC';nextBtn.classList.remove('hidden');}
   else if(state.chapter===1){nextBtn.textContent='Chapter 2: Kathmandu → Everest';nextBtn.classList.remove('hidden');}
   else if(state.chapter===3){nextBtn.textContent='Chapter 2: ride to Everest';nextBtn.classList.remove('hidden');}
+  else if(told){nextBtn.textContent='Stay at base camp';nextBtn.classList.remove('hidden');}
   else nextBtn.classList.add('hidden');
-  $('againBtn').textContent=state.chapter===4||state.chapter===6?(state.mission.on?'Start again in Pokhara':'Ride the sunset again'):'Ride again';
+  $('againBtn').textContent=state.chapter===4||state.chapter===6?(state.mission.on||told?'Start again in Pokhara':'Ride the sunset again'):'Ride again';
   $('endMapBtn').textContent=state.chapter>=4?'All rides & chapters':'Back to the map';
   setTimeout(function(){$('endOverlay').classList.remove('hidden');},900);
 }
@@ -5374,6 +5498,10 @@ $('mountBtn').addEventListener('click',function(){initAudio();doE();});
 $('momoBtn').addEventListener('click',function(){initAudio();greet();});
 $('viewBtn').addEventListener('click',toggleEyes);
 $('offerYes').addEventListener('click',function(){initAudio();answerMission(true);});
+(function(){var el=$('ending'),x=null;   /* turn with the finger or the mouse */
+  el.addEventListener('pointerdown',function(e){x=e.clientX;});window.addEventListener('pointerup',function(){x=null;});
+  el.addEventListener('pointermove',function(e){if(x===null)return;turnPhoto((x-e.clientX)*1.6/window.innerWidth);x=e.clientX;});
+  $('endAct').addEventListener('click',function(){doE();});})();
 $('talk').addEventListener('click',function(){initAudio();nextLine();});
 $('photoBtn').addEventListener('click',function(){togglePhoto(true);});$('photoView').addEventListener('click',function(){togglePhoto(false);});
 (function(){var n='';try{n=localStorage.getItem('rideName')||'';}catch(e){}$('friendName').value=n;})();
@@ -5390,11 +5518,12 @@ $('pauseSunsetBtn').addEventListener('click',showSunsetFront);
 $('introBtn').addEventListener('click',function(){startChapter(state.chapter);});
 $('introMapBtn').addEventListener('click',showMapMenu);
 $('nextBtn').addEventListener('click',function(){
+  if(state.chapter===6&&state.mission.done){$('endOverlay').classList.add('hidden');state.mode='playing';missionLook(false);return;}
   if(state.chapter===0){state.ride=state.ride==='car'?'horse':state.ride;refreshMenu();askChapter(1);}
   else if(state.chapter===1)askChapter(2);
   else if(state.chapter===3){state.ride='horse';refreshMenu();askChapter(2);}
 });
-$('againBtn').addEventListener('click',function(){if((state.chapter===4||state.chapter===6)&&state.mission.on)startSunsetRide();else if(state.chapter>=4)startScene(state.chapter);else startChapter(state.chapter);});
+$('againBtn').addEventListener('click',function(){if((state.chapter===4||state.chapter===6)&&(state.mission.on||state.mission.done))startSunsetRide();else if(state.chapter>=4)startScene(state.chapter);else startChapter(state.chapter);});
 $('endMapBtn').addEventListener('click',showMapMenu);
 $('pauseMapBtn').addEventListener('click',showMapMenu);
 $('restartBtn').addEventListener('click',function(){if(state.chapter>=4)startScene(state.chapter);else startChapter(state.chapter);});
@@ -5769,7 +5898,7 @@ function updatePlaying(dt,t){
   missionSim(dt);if(state.mission.offer)return;
   var rideIn=state.rideIn>0&&!(input.forward||input.left||input.right||input.rein);
   if(rideIn)state.rideIn-=dt;else state.rideIn=0;
-  if(storySim())return;
+  if(storySim()||endingSim(dt))return;
   if(state.veh){vehSim(dt);btnGallop.classList.toggle('on',!!(state.gallop||input.gallopKey));return;}
   if(state.hopT>0){state.hopT-=dt;state.speed=0;return;}      /* mid-hop: getting on or off */
   if(state.wantOff&&state.grounded&&state.speed<1.2){dismountHorse();return;}
@@ -5928,6 +6057,7 @@ function handleSimEvents(){
       });
       updateBeacon();
     }else if(e.type==='win'){
+      showEnding(null);
       winGame();
     }else if(e.type==='stumble'){
       updateHearts();
@@ -5966,6 +6096,7 @@ function handleSimEvents(){
     else if(e.type==='edge'){if(!state.edgeT||performance.now()>state.edgeT){state.edgeT=performance.now()+6000;showToast('The map ends here for now');}
     }else if(e.type==='offer'){showOffer();
     }else if(e.type==='talk'){if(state.mission.talk)showTalk();
+    }else if(e.type==='ending'){showEnding(e.phase);
     }else if(e.type==='give'){sfxBell();
     }else if(e.type==='talkEnd'){hideTalk();if(!e.due)missionLook(false);if(e.due){storyGoal();missionLook(true);tone(659,0.3,'triangle',0.09);tone(880,0.5,'triangle',0.08,null,0.14);if(e.step===2)showToast('Press I to look at the photo');}
     }else if(e.type==='missionOn'){hideOffer();storyGoal();missionLook(true);sfxNeigh();tone(523,0.3,'triangle',0.1);tone(659,0.3,'triangle',0.1,null,0.14);tone(784,0.6,'triangle',0.1,null,0.28);
@@ -6004,7 +6135,7 @@ function updateHUD(dt){
   if(hudTimer>0)return;
   hudTimer=0.12;
   var ea=eAction(),nv=nearVillager(),slow=state.speed<4;
-  var lbl={off:slow&&(isCity()?state.time>5:state.s>14)?'Get off (E)':'',momo:'Eat momos (E)',talk:'Talk 💬 (E)',on:'Ride (E)',take:ea==='take'&&nearVeh()?VEH[nearVeh().kind].take:'',leave:ea==='leave'?(state.veh.kind==='boat'?(landing()?VEH.boat.leave:''):slow?VEH[state.veh.kind].leave:''):''}[ea]||'';
+  var lbl={off:slow&&(isCity()?state.time>5:state.s>14)?'Get off (E)':'',momo:'Eat momos (E)',talk:'Talk 💬 (E)',match:'Hold up the photo 🖼️ (E)',on:'Ride (E)',take:ea==='take'&&nearVeh()?VEH[nearVeh().kind].take:'',leave:ea==='leave'?(state.veh.kind==='boat'?(landing()?VEH.boat.leave:''):slow?VEH[state.veh.kind].leave:''):''}[ea]||'';
   if(lbl)$('mountBtn').textContent=lbl;
   $('mountBtn').classList.toggle('hidden',!lbl);
   $('momoBtn').textContent='Namaste 🙏 (N)';$('momoBtn').classList.toggle('hidden',!nv);$('momoBtn').style.marginBottom=lbl?'64px':'';
@@ -6160,6 +6291,7 @@ function updateCamera(dt,t){
     _look.set(_p.x+_p2.x*17,gy+0.4,_p.z+_p2.z*17);
     if(isCity())_desired.y=Math.max(_desired.y,groundH(_desired.x,_desired.z)+2.4);
     camPos.lerp(_desired,dt*2);
+  }else if(state.mode==='won'&&state.mission.done&&isAlpine()){placeSun(gy);return;   /* keep looking at the flag */
   }else if(state.mode==='won'){
     var ang=t*0.35;
     _desired.set(_p.x+Math.sin(ang)*12,gy+5,_p.z+Math.cos(ang)*12);
@@ -6203,7 +6335,8 @@ function updateCamera(dt,t){
   }
   if(state.opening>0&&state.mode==='playing'){openingCamera(gy);placeSun(gy);return;}
   if(state.mission.talk&&state.mode==='playing'&&talkCamera(gy)){placeSun(gy);return;}
-  if(talkCam){talkCam=0;camPos.copy(_desired);camTarget.copy(_look);camera.fov=62;camera.updateProjectionMatrix();}
+  if(isTown()&&state.mode==='playing'&&endingCamera(dt)){placeSun(gy);return;}
+  if(talkCam&&state.mode!=='won'){talkCam=0;camPos.copy(_desired);camTarget.copy(_look);camera.fov=62;camera.updateProjectionMatrix();}
   camera.position.copy(camPos);
   if(state.shake>0){
     state.shake-=dt;
@@ -6367,7 +6500,7 @@ function frame(){
     else if(state.mode==='won'||state.mode==='rest'){
       state.speed=lerp(state.speed,0,dt*1.6);
       state.s+=state.speed*Math.cos(state.rel)*dt;
-      if(state.mode==='won'&&rng()<0.06){
+      if(state.mode==='won'&&!state.mission.done&&rng()<0.06){
         posAt(state.s,state.dx,_p);
         spawnParticles(_p.x+rand(-4,4),groundY(state.s,state.dx)+rand(3,6),_p.z+rand(-4,4),
           8,FLAG_COLORS[Math.floor(rng()*5)],2,2.4,1.4,4);

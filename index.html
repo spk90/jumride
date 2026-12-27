@@ -192,8 +192,13 @@
   #friendPanel{z-index:40}.nameRow{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 14px;font-size:16px}.nameRow input{font:600 18px "Segoe UI",system-ui,sans-serif;padding:10px 14px;width:180px;border-radius:12px;border:2px solid rgba(255,214,120,.6);background:rgba(255,255,255,.92);color:#2c1a12}#friendNote{min-height:1.4em}
   #friends{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));top:calc(150px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:6px;align-items:flex-start}#friends button{display:flex;align-items:center;gap:8px;padding:7px 12px;border:0;border-radius:12px;background:rgba(30,18,14,.66);color:#fff6e4;font:650 14px "Segoe UI",system-ui,sans-serif;cursor:pointer;pointer-events:auto}#friends i{width:11px;height:11px;border-radius:50%}
   body.talking #friends,body.opening #friends{display:none}@media (max-width:760px){#friends{top:calc(280px + env(safe-area-inset-top,0px))}}
-  body.chat #goArrow,body.chat #minimap,body.chat #bubble,body.chat #fps{display:none!important}
-  @media (max-width:760px){#talkNp{font-size:21px}#goal{top:calc(210px + env(safe-area-inset-top,0px))}#goal b{font-size:14px}#goal{max-width:min(400px,90vw);box-sizing:border-box}}
+  body.chat #goArrow,body.chat #minimap,body.chat #bubble,body.chat #fps,body.chat #clock,body.chat #osm{display:none!important}
+  #ending{position:absolute;inset:0;pointer-events:auto;touch-action:none;cursor:ew-resize;overflow:hidden}#ending.hidden,#ending .hidden{display:none}#oldPhoto{position:absolute;box-shadow:0 16px 50px rgba(0,0,0,.45);pointer-events:none;user-select:none}
+  #endSay{position:absolute;left:50%;bottom:calc(26px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);text-align:center;color:#fff;box-sizing:border-box;max-width:94vw;width:max-content;padding:8px 26px 10px;border-radius:18px;background:rgba(24,14,12,.6)}#endSay b{display:block;font-size:28px;line-height:1.35}#endSay small{display:block;font-size:17px;color:#ffe9bd}
+  #endAct{margin-top:12px;padding:14px 26px;border:0;border-radius:16px;background:#1f8a4c;color:#fff;font:inherit;font-size:19px;font-weight:700;cursor:pointer}
+  #endTurn{position:absolute;inset:0;display:flex;justify-content:space-between;align-items:center;padding:0 12px;color:#fff;font-size:34px;text-shadow:0 2px 8px rgba(0,0,0,.7);animation:endTurn 1.4s ease-in-out infinite alternate}@keyframes endTurn{from{opacity:.35}to{opacity:.95}}
+  #endStats.hidden{display:none!important}#endOverlay.story{background:linear-gradient(rgba(10,20,40,0) 30%,rgba(10,16,34,.72));align-items:flex-end}#endOverlay.story .card{margin-bottom:4vh}
+  @media (max-width:760px){#endSay b{font-size:22px}#endSay small{font-size:15px}#talkNp{font-size:21px}#goal{top:calc(210px + env(safe-area-inset-top,0px))}#goal b{font-size:14px}#goal{max-width:min(400px,90vw);box-sizing:border-box}}
   @media (prefers-reduced-motion:reduce){#offerYes,.ctl.pulse,#minimap.intro{animation:none}}
   #banner h2,#banner p{text-shadow:0 2px 14px rgba(20,10,20,.75)}
   @media (max-width:760px){body.sunset #banner{top:37%}}
@@ -384,6 +389,7 @@
   <div id="friends"></div>
   <div id="goal" class="hidden"><span id="goalIcon"></span><div><b id="goalNp"></b><small id="goalEn"></small></div><button id="photoBtn" class="hidden" aria-label="Look at the photo (I)"><img alt="" src="maps/photo.jpg"></button><span id="flagIcon" class="hidden"></span></div>
   <div id="talk" class="hidden" role="dialog" aria-live="polite" aria-label="Conversation"><div id="talkGive"></div><div id="talkWho"></div><p id="talkNp" lang="ne"></p><p id="talkEn"></p><div id="talkDots"></div><button id="talkNext" aria-label="Next">▶</button></div>
+  <div id="ending" class="hidden"><img id="oldPhoto" alt="Grandfather's old photo"><div id="endTurn" aria-hidden="true"><span>◀</span><span>▶</span></div><div id="endSay" aria-live="polite"><b id="endNp" lang="ne"></b><small id="endEn"></small><button id="endAct" class="hidden">Tie the flag (E)</button></div></div>
   <div id="photoView" class="hidden" role="dialog" aria-label="Grandfather's photo"><figure><img id="photoImg" alt="An old photo of Fishtail seen from base camp"><figcaption>अन्नपूर्ण बेस क्याम्प</figcaption></figure></div>
   <div id="fade"></div>
   <button id="mountBtn" class="hidden">Ride (E)</button>
