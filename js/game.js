@@ -159,11 +159,16 @@ scene.fog=new THREE.Fog(0xcfe3ea,90,400);
 var camera=new THREE.PerspectiveCamera(62,window.innerWidth/window.innerHeight,0.1,1500);
 /* sky colours are written straight to the screen, so they match the fog exactly */
 var SKY={fog:0xe9b08d,near:95,far:400};
+/* The air between you and what you see: far things turn blue first, then the colour of the sky at the horizon.
+   A negative fog.near means "real distances": the value is how many metres of air hide about two thirds. */
+var HAZE='vec3 haze(vec3 c,vec3 f,float o){float t=1.-exp(-o);return mix(c,mix(f*vec3(.60,.76,.92),f,t*t),t);}';
+THREE.ShaderChunk.fog_pars_fragment=THREE.ShaderChunk.fog_pars_fragment.replace('varying float vFogDepth;','varying float vFogDepth;\n'+HAZE);
+THREE.ShaderChunk.fog_fragment=THREE.ShaderChunk.fog_fragment.replace('float fogFactor = smoothstep','if(fogNear<0.)gl_FragColor.rgb=haze(gl_FragColor.rgb,fogColor,pow(vFogDepth/-fogNear,1.1));\n\t\tfloat fogFactor = fogNear<0. ? 0. : smoothstep');
 function rawCol(h){return new THREE.Color().setHex(h,THREE.LinearSRGBColorSpace);}
 var skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
   uniforms:{top:{value:rawCol(0x3d7fb8)},mid:{value:rawCol(0x9fcbe4)},bot:{value:rawCol(0xf2ddba)},
     eve:{value:0},sun:{value:new THREE.Vector3(0,0,-1)},cloud:{value:null},uT:{value:0}},
-  vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);gl_Position.z=gl_Position.w;}',
   fragmentShader:'uniform vec3 top;uniform vec3 mid;uniform vec3 bot;uniform float eve;uniform vec3 sun;uniform sampler2D cloud;uniform float uT;varying vec3 vP;'
    +'uniform vec3 fog;uniform vec3 lo0;uniform vec3 lo1;uniform vec3 md0;uniform vec3 md1;uniform vec3 dtop;uniform vec3 glow;uniform vec3 cloud0;uniform vec3 cloud1;uniform float stars;uniform vec3 moon;'
    +'void main(){vec3 d=normalize(vP);float h=d.y;vec3 c=h>0.10?mix(mid,top,smoothstep(0.10,0.45,h)):mix(bot,mid,smoothstep(-0.05,0.10,h));'
@@ -178,11 +183,12 @@ var skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:fa
    +'vec3 cc=mix(cloud0,cloud1,.25+.75*az*az);cc+=glow*pow(s,10.)*.5;c=mix(c,cc,k*.8);'
    +'float up=smoothstep(-.03,.02,sun.y);c=mix(c,vec3(1.,.96,.84),smoothstep(.9989,.9993,s)*up);c+=vec3(1.,.8,.5)*pow(s,900.)*.6*up;}'
    +'gl_FragColor=vec4(c,1.0);}'});
-var sky=new THREE.Mesh(new THREE.SphereGeometry(850,20,14),skyMat);sky.renderOrder=10;scene.add(sky); /* drawn last: only where nothing covers it */
+var sky=new THREE.Mesh(new THREE.SphereGeometry(850,20,14),skyMat);sky.renderOrder=10;sky.frustumCulled=false;scene.add(sky); /* drawn last: only where nothing covers it */
 var hemi=new THREE.HemisphereLight(0xbfe0f2,0x6d7a52,0.95);scene.add(hemi);
 var sun=new THREE.DirectionalLight(0xfff0d0,2.5);
-sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
-sun.shadow.camera.left=-52;sun.shadow.camera.right=52;sun.shadow.camera.top=52;sun.shadow.camera.bottom=-52;
+sun.castShadow=true;var SHADOW=matchMedia('(pointer:coarse)').matches?52:74;   /* metres of soft shadow around you */
+sun.shadow.mapSize.setScalar(SHADOW>60?2048:1024);sun.shadow.radius=SHADOW>60?2.4:1.6;
+sun.shadow.camera.left=sun.shadow.camera.bottom=-SHADOW;sun.shadow.camera.right=sun.shadow.camera.top=SHADOW;
 sun.shadow.camera.near=1;sun.shadow.camera.far=280;sun.shadow.bias=-0.0006;
 scene.add(sun);scene.add(sun.target);
 var fill=new THREE.DirectionalLight(0xa8c8e8,0.35);fill.position.set(-40,30,60);scene.add(fill);
@@ -629,7 +635,7 @@ function riverMaterial(){
       +'vec3 skyc=mix(wLo,wHi,smoothstep(.02,.5,R.y));'
       +'vec3 c=mix(deep,skyc,.3+.65*f);c+=sunC*(pow(max(dot(normalize(R),sun),0.),40.)*.9*smoothstep(-.03,.03,sun.y)+stars*pow(max(dot(normalize(R),moon),0.),60.)*.6);'
       +'c=mix(c,mix(wLo,vec3(1.),.5),smoothstep(.66,.8,a*.6+b*.5)*.5);'
-      +'float d=distance(vW,cameraPosition);gl_FragColor=vec4(mix(c,fogC,smoothstep('+SKY.near+'.,'+SKY.far+'.,d)),1.0);}'});
+      +'float d=distance(vW,cameraPosition);gl_FragColor=vec4('+(SKY.near<0?'mix(c,fogC,1.-exp(-d/9000.))':'mix(c,fogC,smoothstep('+SKY.near+'.,'+SKY.far+'.,d))')+',1.0);}'});
 }
 function buildSunsetRiver(){
   riverMat=null;
@@ -646,68 +652,37 @@ function buildSunsetRiver(){
   world.add(new THREE.Mesh(g,riverMaterial()));
 }
 
-/* ---------- the Annapurna range, at true compass bearings from Pokhara ---------- */
-var PEAKS=[ /* name, lat, lng, metres, steepness, size boost */
-  ['Machhapuchhre',28.4950,83.9489,6993,0.86,1.3],['Annapurna South',28.5186,83.8064,7219,1.5,1.0],
-  ['Hiunchuli',28.5147,83.8497,6441,1.4,0.95],['Annapurna I',28.5961,83.8203,8091,1.7,1.05],
-  ['Annapurna III',28.5850,83.9903,7555,1.7,0.95],['Annapurna IV',28.5377,84.0828,7525,1.6,0.95],
-  ['Annapurna II',28.5358,84.1214,7937,1.4,1.0],['Lamjung Himal',28.4978,84.1861,6983,1.7,0.95],
-  ['Nilgiri',28.6864,83.7461,7061,1.5,1.0],['Dhaulagiri',28.6967,83.4875,8167,1.35,1.95]];
-var rangeMesh=null;
+/* ---------- the Annapurna range, as it really stands around Lakeside ----------
+   tools/panorama.py looked at the real land in every direction and wrote down, for each point of
+   the picture, which way the ground faces and how far away it is. Here the light falls on it. */
+var rangeMesh=null,rangeTex=null;
 function buildRange(){
-  var o={lat:28.235,lng:83.94,alt:850},pk=[];
-  /* The outline is real: RANGE_DATA holds the land along 417 lines of sight from Lakeside.
-     Heights are drawn 2.25 times taller than life, the way they feel when you stand there.
-     Machhapuchhre is added by hand, because the height data rounds off its two tails. */
-  var RD=MAPS.range,rh=b64Array(Int16Array,RD.h),R1=570;
-  [[-0.062,0.47,0.62],[-0.008,0.50,0.66]].forEach(function(q){pk.push({x:Math.sin(q[0])*R1,z:-Math.cos(q[0])*R1,H:q[1]*R1,w:q[1]*R1*q[2]});});
-  function real(az,r){ /* metres above sea level, or 0 outside the data */
-    var u=(az*180/Math.PI-RD.a0)/RD.da,v=(r-r0)/(r1-r0)*(RD.nr-1);if(u<0||u>=RD.na-1)return 0;v=clamp(v,0,RD.nr-1.001);
-    var i=Math.floor(u),j=Math.floor(v),k=i*RD.nr+j;u-=i;v-=j;return lerp(lerp(rh[k],rh[k+1],v),lerp(rh[k+RD.nr],rh[k+RD.nr+1],v),u);
-  }
-  function height(x,z,r){
-    var an=Math.atan2(x,-z),rd=ridged(an*13+40,r*0.017+40,4),h=0;
-    for(var i=0;i<pk.length;i++){
-      var d=Math.hypot(x-pk[i].x,z-pk[i].z)/pk[i].w;
-      if(d<1.25){d*=1+0.42*(0.55-rd)*smooth(0,0.35,d);
-        var v=pk[i].H*(d<1?Math.pow(1-d,1.12):0);if(v>h)h=v;}
-    }
-    var north=smooth(-80,260,-z);
-    var foot=8+30*fbm(x*0.011+9,z*0.011+3,3)*smooth(330,430,r)+north*30*rd*smooth(480,600,r);
-    var m=real(an,r),e=0;hAlt=0;
-    if(m){var v=(r-r0)/(r1-r0),dist=9000*Math.pow(66/9,v);e=r*2.25*(m-800)/dist;e+=(rd-0.5)*7*smooth(3800,5600,m);e*=smooth(0,9,an*57.3-RD.a0)*smooth(0,9,-RD.a0-an*57.3);hAlt=m;}
-    if(h>e)hAlt=Math.max(hAlt,4100+h*12);
-    return Math.max(h+rd*12*smooth(20,70,h),foot,e)-14;
-  }
-  var hAlt=0,A=1080,Rn=40,r0=335,r1=640,alt=new Float32Array(A*Rn),pos=new Float32Array(A*Rn*3),col=new Float32Array(A*Rn*3),idx=[],i,j,k;
-  for(i=0;i<A;i++)for(j=0;j<Rn;j++){
-    var az=i/A*Math.PI*2,r=lerp(r0,r1,j/(Rn-1)),x=Math.sin(az)*r,z=-Math.cos(az)*r;k=(i*Rn+j)*3;
-    pos[k]=x;pos[k+1]=height(x,z,r);alt[i*Rn+j]=hAlt?44+(hAlt-4500)/1100*28:pos[k+1];pos[k+2]=z;
-    if(j<Rn-1){var a=i*Rn+j,b=((i+1)%A)*Rn+j;idx.push(a,b,a+1,b,b+1,a+1);}
-  }
-  var g=new THREE.BufferGeometry();
-  g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
-  /* what each point is made of (snow, low forest, haze); the light on it is worked out as it is drawn */
-  var N=g.attributes.normal;
-  for(i=0;i<A*Rn;i++){
-    k=i*3;var ny=N.array[k+1],y=pos[k+1];
-    if(ny<0){N.array[k]*=-1;N.array[k+1]*=-1;N.array[k+2]*=-1;ny=-ny;}
-    var n2=fbm(pos[k]*0.05+7,pos[k+2]*0.05+7,2);
-    col[k]=smooth(44,72,alt[i]+(n2-0.5)*30)*smooth(0.34,0.5,ny+(n2-0.5)*0.4+y*0.0009);
-    col[k+1]=1-smooth(22,52,alt[i]);
-    col[k+2]=clamp(0.84-smooth(-14,80,y)*0.76,0.08,0.9);
-  }
-  g.setAttribute('kind',new THREE.BufferAttribute(col,3));
-  rangeMesh=new THREE.Mesh(g,new THREE.ShaderMaterial({side:THREE.DoubleSide,
-    uniforms:{fogC:DAY.fog,lit:DAY.snowLit,mid:DAY.snowMid,sh:DAY.snowSh,rs:DAYN.rs,line:DAYN.line},
-    vertexShader:'attribute vec3 kind;varying vec3 vK;varying vec3 vN;varying float vY;void main(){vK=kind;vN=normal;vY=position.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'uniform vec3 fogC;uniform vec3 lit;uniform vec3 mid;uniform vec3 sh;uniform vec3 rs;uniform float line;varying vec3 vK;varying vec3 vN;varying float vY;void main(){'
-      +'float ly=line*290.-40.;float up=smoothstep(ly-14.,ly+26.,vY);'                 /* at dawn the sun touches the summits first */
-      +'float l=clamp(dot(normalize(vN),rs)*1.75-.02,0.,1.)*up;'
-      +'vec3 snow=mix(mix(sh,mid,smoothstep(0.,.45,l)),lit,smoothstep(.35,.95,l));'
-      +'vec3 c=mix(sh*vec3(.58,.58,.63),lit*vec3(.60,.53,.55),l);c=mix(c,snow,vK.x);c=mix(c,mix(sh*vec3(.56,.68,.60),lit*vec3(.55,.66,.52),l),vK.y);'
-      +'gl_FragColor=vec4(mix(c,fogC,vK.z),1.);}'}));
-  rangeMesh.frustumCulled=false;rangeMesh.renderOrder=5;if(isTown())rangeMesh.scale.setScalar(10);world.add(rangeMesh);
+  if(!rangeTex){rangeTex={};['peaks','hills'].forEach(function(k){
+    var im=new Image(),t=rangeTex[k]=new THREE.Texture(im);t.colorSpace=THREE.NoColorSpace;t.anisotropy=4;im.onload=function(){t.needsUpdate=true;};im.src=MAPS.peaks[k];});}
+  rangeMesh=new THREE.Group();
+  [['peaks',-50,50,21.5],['hills',50,310,21.5]].forEach(function(q){
+    var n=Math.ceil((q[2]-q[1])/2.5),pos=[],uv=[],idx=[],i;
+    for(i=0;i<=n;i++){var az=lerp(q[1],q[2],i/n)*Math.PI/180;
+      [-0.35,0.42].forEach(function(y){pos.push(Math.sin(az),y,-Math.cos(az));uv.push(i/n,0);});if(i<n){var a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2);}}
+    var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);
+    var m=new THREE.Mesh(g,new THREE.ShaderMaterial({side:THREE.DoubleSide,transparent:true,depthWrite:false,
+      uniforms:{map:{value:rangeTex[q[0]]},fogC:DAY.fog,lit:DAY.snowLit,mid:DAY.snowMid,sh:DAY.snowSh,rs:DAYN.rs,line:DAYN.line,close:{value:isTown()?1:0}},
+      /* always behind everything else, however far the land goes */
+      vertexShader:'varying vec3 vP;varying float vU;void main(){vU=uv.x;vP=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position*500.,1.);gl_Position=vec4(p.xy,p.w*.99999,p.w);}',
+      fragmentShader:'uniform sampler2D map;uniform vec3 fogC;uniform vec3 lit;uniform vec3 mid;uniform vec3 sh;uniform vec3 rs;uniform float line;uniform float close;varying vec3 vP;varying float vU;'+HAZE+'void main(){'
+        +'float el=atan(vP.y,length(vP.xz))*57.29578,v=(el+1.6)/23.1;vec4 t=texture2D(map,vec2(vU,clamp(v,.002,.998)));if(v>=1.||t.a<.02)discard;'
+        +'float low=smoothstep(-.6,-2.6,el);vec3 N=vec3(t.r*2.-1.,0.,t.g*2.-1.);N.y=sqrt(max(0.,1.-dot(N.xz,N.xz)));N=normalize(mix(N,vec3(0.,1.,0.),low));'
+        +'float d=4500.*pow(19.5556,t.b),h=805.+tan(max(el,-1.)*.0174533)*d/(1.+.8*clamp((d-5000.)/11000.,0.,1.))+d*d/14.6e6;'
+        +'float ly=line*9200.-900.;float up=smoothstep(ly-350.,ly+650.,h);'                 /* at dawn the sun touches the summits first */
+        +'float l=clamp(dot(N,rs)*1.65+.12,0.,1.)*up;'
+        +'float snow=smoothstep(4050.,4900.,h+N.x*260.)*smoothstep(.24,.42,N.y+(h-5500.)*.00006);'
+        +'vec3 sc=mix(mix(sh,mid,smoothstep(0.,.42,l)),lit,smoothstep(.30,.85,l));'
+        +'vec3 rock=mix(sh*vec3(.62,.60,.62),lit*vec3(.66,.58,.54),l),wood=mix(sh*vec3(.30,.42,.34),lit*vec3(.36,.47,.27),l*.9+.05);'
+        +'vec3 c=mix(mix(wood,rock,smoothstep(3300.,4100.,h)),sc,snow);'
+        +'float o=pow(d/9000.,1.1)*exp(-max(h-800.,0.)/1250.)*mix(2.2,1.,close);'                /* the air is thick in the valleys and clear up high */
+        +'c=haze(c,fogC,o+low*1.4);gl_FragColor=vec4(c,t.a);}'}));
+    m.frustumCulled=false;m.renderOrder=1;rangeMesh.add(m);});
+  world.add(rangeMesh);
 }
 
 /* ---------- prayer flags: one draw call, wind done on the graphics card ---------- */
@@ -1040,8 +1015,8 @@ function buildLamps(spots){ /* [[map x, map y, height]]: a light on each pole an
   [pt,pool].forEach(function(m){m.renderOrder=12;world.add(m);lampGlow.push(m);});
 }
 function setSunFor(ch){
-  SKY.near=ch.alpine?500:ch.valley?160:ch.town?140:95;SKY.far=ch.alpine?26000:ch.valley?30000:ch.town?5200:400;   /* the real map is seen for kilometres */
-  camera.near=ch.town?0.25:0.1;camera.far=ch.alpine?17000:ch.valley?38000:ch.town?8200:1500;camera.updateProjectionMatrix();sky.scale.setScalar(ch.alpine?19:ch.valley?42:ch.town?9.2:1);
+  SKY.near=ch.alpine?500:ch.valley?160:ch.town?-9000:95;SKY.far=ch.alpine?26000:ch.valley?30000:ch.town?5200:400;   /* the real map is seen for kilometres */
+  camera.near=ch.town?0.25:0.1;camera.far=ch.alpine?17000:ch.valley?38000:ch.town?12000:1500;camera.updateProjectionMatrix();sky.scale.setScalar(ch.alpine?19:ch.valley?42:ch.town?9.2:1);
 }
 function buildLake(g){
   riverMat=null;
@@ -1054,7 +1029,7 @@ function buildLake(g){
       +'float f=pow(1.0-max(dot(-V,N),0.0),3.0);'
       +'vec3 skyc=mix(wLo,wHi,smoothstep(.02,.45,R.y));'
       +'vec3 c=mix(deep,skyc,.22+.72*f);c+=sunC*(pow(max(dot(R,sun),0.),70.)*1.1*smoothstep(-.03,.03,sun.y)+stars*pow(max(dot(R,moon),0.),90.)*.7);'
-      +'gl_FragColor=vec4(mix(c,fogC,smoothstep(200.,3600.,d)*.8),1.0);}'});
+      +'gl_FragColor=vec4(mix(c,fogC,1.-exp(-d/4500.)),1.0);}'});
   var w=new THREE.Mesh(g,m);w.position.y=LAKE_Y;world.add(w);
 }
 /* ---- shop signs share one picture, so all of them are a single draw ---- */
@@ -4287,7 +4262,7 @@ function placeSun(gy){
   if(sunset){
     /* the sun stands still in the west; it does not swing when you steer.
        The shadow box moves in whole shadow-pixels so shadows never shimmer. */
-    var px=104/sun.shadow.mapSize.x,cx=_p.x+_p2.x*26,cz=_p.z+_p2.z*26;
+    var px=SHADOW*2/sun.shadow.mapSize.x,cx=_p.x+_p2.x*SHADOW*.55,cz=_p.z+_p2.z*SHADOW*.55;
     _sr.set(SUN_LIGHT.z,0,-SUN_LIGHT.x).normalize();_su.crossVectors(SUN_LIGHT,_sr);
     _sc.set(cx,gy,cz);
     var a1=_sc.dot(_sr),a2=_sc.dot(_su);
@@ -5501,7 +5476,7 @@ function boot(){
   frame();
   setTimeout(function(){loadMaps(['nayapul','chhomrong','sanctuary'],function(){});},4000); /* ready before you ride out of town */
 }
-loadMaps(['route','range','pokhara/base'],function(){
+loadMaps(['route','peaks','pokhara/base'],function(){
   useZone(CHAPTERS[5]);
   loadMaps(filesNear(CITY_START[0],CITY_START[1],1000),boot);
 });
