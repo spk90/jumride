@@ -61,7 +61,7 @@ A momo seller sends you to a grandfather who never reached base camp. He gives y
 
 Step 13 also holds: waterfalls, big hills, stone steps, wooden and stone homestays, trekkers, tourists and locals walking both ways, chickens; homestays as save points (rest, eat dal bhat, the game saves, you wake to a new view); snow that starts to fall near the top; danger from Himalayan black bears and snow leopards (tigers do not live up there).
 
-## What exists today (version 13)
+## What exists today (version 14)
 
 - Step 1, done: Pokhara is 6.4 by 6.4 km at true size, with 25,688 houses and 316 km of roads and paths: the whole of Fewa Lake, Damside, the Peace Pagoda, Khapaudi, Pame and Sarangkot. It is cut into 64 map files and loaded near the player only.
 - Step 2, done: the full 86 km line. In Pokhara the trail follows Lakeside road, Hallan Chowk and the road to Zero Kilometer. Then three real stretches on the way: Nayapul to Birethanti, the Jhinu bridge to Chhomrong, and the Sanctuary up to ABC. A travel card covers the gaps.
@@ -69,7 +69,7 @@ Step 13 also holds: waterfalls, big hills, stone steps, wooden and stone homesta
 - Step 4, done: the mountains around Pokhara are the real ones. `tools/panorama.py` looks at the height data in every direction from Lakeside and saves which way each point faces and how far it is (`maps/peaks.js`); `buildRange` lights it by the hour. `HAZE` is the one formula for distance: blue first, then the colour of the horizon. A negative `fog.near` switches it on. `SHADOW` is the size of the soft shadow area.
 - Step 5, done: the 30 minute day, and the first minute. A new game begins on the hill path under the Peace Pagoda (`ZONES.lakeside.open`), in the dark. `OPENING` and `openingSim` run the clock fast until sunrise, `openingCamera` comes down behind the rider. Any key or tap skips it. The mission is offered after 60 seconds of riding.
 - Step 6, done: `blacktop` lays the main road (two one-way halves each keep to their side) with kerbs and footpaths; smaller streets have patched tar; `shopSide` opens shops on houses beside those streets; `streetBits` are pots, tables and crates; some houses are old brick with tiled roofs (`old` in `housePart`). `HOLY` and `holyPlaces` put tiered temples (`newariGeo`) and monasteries (`gumbaGeo`) near their real spots. `state.guide` shows the glow down the hill in the first ride.
-- Step 7, partly: wind, hooves, bells, water, birds, crickets, distant music. Few people, almost no animals or traffic.
+- Step 7, done: search for `= LIFE =`. `LIFE.list` holds plain records of walkers, motorbikes, taxis, vans, buses, dogs, cows, hens and goats; `lifeSim` moves them along the real streets (traffic keeps left) in a ring around the player, `lifeDraw` draws each kind with one instanced mesh (`lifeGeo` bakes a shape, `limb` is what swings). `lifeWant` says how many by hour and place. `LINES` are the short Nepali lines (the owner still has to check them). Birds, kitchen smoke, headlights, engine, voices, horns and animal sounds are there too. `tests/live.js` watches the street for you.
 
 ## How the code works
 
