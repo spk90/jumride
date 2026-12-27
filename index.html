@@ -179,6 +179,16 @@
   #talkNext{position:absolute;right:14px;bottom:16px;width:44px;height:44px;border:0;border-radius:50%;background:#1f8a4c;color:#fff;font-size:17px;cursor:pointer}
   #talkGive{position:absolute;right:20px;bottom:calc(100% + 14px)}#talkGive.photo img{width:min(330px,60vw);max-height:46vh;object-fit:contain;transform:rotate(-3deg);box-shadow:0 12px 34px rgba(0,0,0,.5);display:block}#talkGive.flag svg{width:min(260px,56vw);padding:14px;border-radius:16px;background:rgba(255,248,234,.92);display:block}#talkGive.momo span{font-size:86px;line-height:1;filter:drop-shadow(0 8px 12px rgba(0,0,0,.4))}
   #photoView{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(20,10,6,.6);pointer-events:auto;cursor:pointer;z-index:9}#photoView figure{margin:0;padding-bottom:8px;background:#f3e8ce;transform:rotate(-2deg);box-shadow:0 20px 60px rgba(0,0,0,.6);text-align:center;color:#5a3a26;font-size:20px}#photoView img{display:block;width:min(780px,88vw);max-height:74vh;object-fit:contain}
+  #stick{display:none;position:relative;width:138px;height:138px;border-radius:50%;background:rgba(10,22,32,.42);border:2px solid rgba(244,239,228,.35);pointer-events:auto;touch-action:none}#stick:before{content:'↑';position:absolute;left:0;right:0;top:6px;text-align:center;color:rgba(255,255,255,.6);font-size:18px}#nub{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px;border-radius:50%;background:rgba(244,239,228,.82);box-shadow:0 4px 14px rgba(0,0,0,.4)}#stick.on #nub{background:#f4c542}
+  body.touch #stick{display:block}body.touch #btnLeft,body.touch #btnRight,body.touch #btnForward,body.touch #btnRein{display:none}body.touch .ctl.big{width:84px;height:84px}body.touch .ctl.act{width:66px;height:66px}
+  body.photo #hud,body.photo #bubble,body.photo #fps{display:none!important}#photoMode{position:fixed;inset:0;z-index:12;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}#photoMode.hidden,#shotCard.hidden{display:none}#photoMode button{font:700 16px "Segoe UI",system-ui,sans-serif;border:0;border-radius:14px;padding:12px 18px;background:rgba(30,18,14,.68);color:#fff6e4;cursor:pointer}
+  .pgrid{position:absolute;inset:0;pointer-events:none;opacity:.22;background:linear-gradient(90deg,transparent calc(33.33% - 1px),#fff 33.33%,transparent calc(33.33% + 1px),transparent calc(66.66% - 1px),#fff 66.66%,transparent calc(66.66% + 1px)),linear-gradient(transparent calc(33.33% - 1px),#fff 33.33%,transparent calc(33.33% + 1px),transparent calc(66.66% - 1px),#fff 66.66%,transparent calc(66.66% + 1px))}
+  #photoClose{position:absolute;right:14px;top:calc(14px + env(safe-area-inset-top,0px))}#lookBtn{position:absolute;left:14px;top:calc(14px + env(safe-area-inset-top,0px))}#photoMode #shutter{position:absolute;right:22px;bottom:calc(26px + env(safe-area-inset-bottom,0px));width:78px;height:78px;padding:0;border-radius:50%;background:#fff;border:7px solid rgba(255,255,255,.45);background-clip:padding-box}
+  #photoMove{position:absolute;left:14px;bottom:calc(20px + env(safe-area-inset-bottom,0px));display:none;grid-template-columns:repeat(4,48px);gap:6px}body.touch #photoMove{display:grid}#photoMode #photoMove button{padding:0;height:48px;font-size:20px;touch-action:none}#photoMove button:nth-child(1){grid-area:1/2}#photoMove button:nth-child(2){grid-area:2/1}#photoMove button:nth-child(3){grid-area:2/2}#photoMove button:nth-child(4){grid-area:2/3}#photoMove button:nth-child(5){grid-area:1/4}#photoMove button:nth-child(6){grid-area:2/4}
+  #photoHint{position:absolute;left:50%;bottom:38px;transform:translateX(-50%);margin:0;color:#fff;font-size:13px;text-shadow:0 1px 4px #000;pointer-events:none;white-space:nowrap}body.touch #photoHint{display:none}
+  #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}#flash.go{animation:flash .45s ease-out}@keyframes flash{from{opacity:.9}to{opacity:0}}
+  #shotCard{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(20,10,6,.62);cursor:default}#shotCard figure{margin:0;padding:12px 12px 34px;background:#fffaf0;box-shadow:0 20px 60px rgba(0,0,0,.6);transform:rotate(-1.5deg)}#shotImg{display:block;max-width:min(860px,84vw);max-height:62vh}#shotNote{margin:0;min-height:1.3em;color:#fff6e4}#photoMode #shotSave{background:#1f8a4c;color:#fff;font-size:19px;padding:14px 30px}
+  @media (max-height:480px){#shotCard{flex-direction:row}#shotCard figure{padding-bottom:22px}#shotImg{max-width:48vw;max-height:72vh}#talk{bottom:10px;padding:14px 60px 10px 20px}#talkNp{font-size:20px;margin:2px 0}#talkEn{font-size:14px}#talkDots{margin-top:5px}#talkGive.photo img{max-height:44vh}#friends{top:128px}#goal{top:76px}}
   #friendPanel{z-index:40}.nameRow{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 14px;font-size:16px}.nameRow input{font:600 18px "Segoe UI",system-ui,sans-serif;padding:10px 14px;width:180px;border-radius:12px;border:2px solid rgba(255,214,120,.6);background:rgba(255,255,255,.92);color:#2c1a12}#friendNote{min-height:1.4em}
   #friends{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));top:calc(150px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:6px;align-items:flex-start}#friends button{display:flex;align-items:center;gap:8px;padding:7px 12px;border:0;border-radius:12px;background:rgba(30,18,14,.66);color:#fff6e4;font:650 14px "Segoe UI",system-ui,sans-serif;cursor:pointer;pointer-events:auto}#friends i{width:11px;height:11px;border-radius:50%}
   body.talking #friends,body.opening #friends{display:none}@media (max-width:760px){#friends{top:calc(280px + env(safe-area-inset-top,0px))}}
@@ -343,6 +353,7 @@
         <div class="stat plate"><span class="flagSwatch"><i style="background:#3a7bd5"></i><i style="background:#f2f2f2"></i><i style="background:#d64541"></i><i style="background:#3f9e4d"></i><i style="background:#f4c542"></i></span><span id="flagCount">0</span></div>
         <div class="stat plate" id="hearts">♥♥♥</div>
         <button class="iconBtn" id="mapBtn" aria-label="Open the map">MAP</button>
+        <button class="iconBtn" id="photoGo" aria-label="Take a photo (C)">📷</button>
         <button class="iconBtn" id="viewBtn" aria-label="Change view" style="font-size:12px">VIEW</button>
         <button class="iconBtn" id="musicBtn" aria-label="Your music">♫</button>
         <button class="iconBtn" id="muteBtn" aria-label="Turn sound off"></button>
@@ -382,6 +393,7 @@
     <div id="staminaBar"><div id="staminaFill"></div></div>
   </div>
   <div id="controls">
+    <div id="stick" aria-label="Thumb stick: up rides, sideways turns, down slows"><i id="nub"></i></div>
     <div class="ctlGroup">
       <button class="ctl turn" id="btnLeft" aria-label="Steer left"><span class="glyph">⟲</span><span class="cap">Left</span></button>
       <button class="ctl turn" id="btnRight" aria-label="Steer right"><span class="glyph">⟳</span><span class="cap">Right</span></button>
@@ -462,6 +474,16 @@
   </div>
 </div>
 
+<div id="photoMode" class="hidden">
+  <div class="pgrid"></div>
+  <div id="photoMove"><button data-k="f" aria-label="Forward">↑</button><button data-k="l" aria-label="Left">←</button><button data-k="b" aria-label="Back">↓</button><button data-k="r" aria-label="Right">→</button><button data-k="u" aria-label="Up">＋</button><button data-k="d" aria-label="Down">－</button></div>
+  <button id="photoClose">Done</button><button id="lookBtn">As it is</button>
+  <button id="shutter" aria-label="Take the picture"></button>
+  <p id="photoHint">Drag to look · wheel or pinch to zoom · W A S D to move, E and Q for up and down · Space takes the picture</p>
+  <div id="flash"></div>
+  <div id="shotCard" class="hidden"><figure><img id="shotImg" alt="Your photo"></figure><p id="shotNote" aria-live="polite"></p><button id="shotSave">Save photo</button><button id="shotAgain">Another one</button></div>
+</div>
+
 <div class="overlay hidden" id="friendPanel">
   <div class="card">
     <div class="route">Together</div>
@@ -483,7 +505,7 @@
     <button class="primary ghost" id="friendBtn2">Ride with a friend</button>
     <button class="primary ghost" id="sunsetOnlyBtn">Sunset ride only</button>
     <button class="primary ghost" id="sunsetMenuBtn">All rides &amp; chapters</button>
-    <p class="hint">W / ↑ walk or ride · ← → turn · S back · E gets on and off · Shift run or gallop · Space jump · V view · U sound · N namaste · F frame rate</p>
+    <p class="hint">W / ↑ walk or ride · ← → turn · S back · E gets on and off · Shift run or gallop · Space jump · V view · U sound · N namaste · C photo · F frame rate</p>
   </div>
 </div>
 <a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>

@@ -4374,7 +4374,7 @@ function leaveVeh(){
   v.col.r=v.kind==='boat'?0.01:v.kind==='car'?1.2:0.5;state.veh=null;state.speed=0;state.dx=q[0];state.s=q[1]+CITY_S0;emitSim('leave',{kind:v.kind});setMountUI();
 }
 function vehSim(dt){ /* simulation only: where the boat, car or motorbike goes */
-  var v=state.veh,K=VEH[v.kind],turn=(input.right?1:0)-(input.left?1:0),s0=state.s,x0=state.dx,fast=state.gallop||input.gallopKey,sp=state.speed;
+  var v=state.veh,K=VEH[v.kind],turn=steer(),s0=state.s,x0=state.dx,fast=state.gallop||input.gallopKey,sp=state.speed;
   if(v.kind==='boat'){
     state.rel+=turn*dt*0.85;var push=0;
     if(input.forward||input.rein){var was=Math.floor(state.stroke);state.stroke+=dt/(fast?0.95:1.3);if(Math.floor(state.stroke)>was)emitSim('oar',{});push=Math.max(0,Math.sin(state.stroke*6.2832))*(fast?8.6:5.6)*(input.rein?-0.5:1);}
@@ -4412,7 +4412,7 @@ function parkDraw(dt,t){
   PARK.forEach(function(v,i){
     var m=parkMeshes[i],me=state.veh===v,d=Math.hypot(v.x-state.dx,v.y-state.s+CITY_S0);m.visible=d<260;if(!m.visible)return;var y,rx=0,rz=0;
     if(v.kind==='boat'){y=LAKE_Y+0.1+Math.sin(t*1.3+i)*0.035;rz=Math.sin(t*0.9+i*2)*0.03;rx=me?-Math.max(0,Math.sin((state.stroke||0)*6.2832))*0.03:0;}
-    else{var f=v.kind==='car'?1.25:0.7,a=cityY(v.x+Math.sin(v.h)*f,v.y+Math.cos(v.h)*f),b=cityY(v.x-Math.sin(v.h)*f,v.y-Math.cos(v.h)*f);y=(a+b)/2+0.08;rx=-Math.atan2(a-b,2*f);m.userData.lean=lerp(m.userData.lean||0,me&&v.kind==='moto'?((input.right?1:0)-(input.left?1:0))*clamp(state.speed/12,0,1)*0.42:0,Math.min(1,dt*6));rz=v.kind==='moto'?(me?m.userData.lean:-0.16):0;}
+    else{var f=v.kind==='car'?1.25:0.7,a=cityY(v.x+Math.sin(v.h)*f,v.y+Math.cos(v.h)*f),b=cityY(v.x-Math.sin(v.h)*f,v.y-Math.cos(v.h)*f);y=(a+b)/2+0.08;rx=-Math.atan2(a-b,2*f);m.userData.lean=lerp(m.userData.lean||0,me&&v.kind==='moto'?steer()*clamp(state.speed/12,0,1)*0.42:0,Math.min(1,dt*6));rz=v.kind==='moto'?(me?m.userData.lean:-0.16):0;}
     m.position.set(v.x,y,-(v.y+CITY_S0));m.rotation.set(rx,Math.PI-v.h,rz,'YXZ');
     var mv=m.geometry.attributes.mv;if(v.kind==='boat'){var ph=me?(state.stroke||0)*6.2832+1.2:v.by?(v.stroke||0)*6.2832+1.2:0.4,amp=me||v.by?1:0;if(mv.array[0]!==ph||mv.array[1]!==amp){for(var k=0;k<mv.count;k++){mv.array[k*2]=ph;mv.array[k*2+1]=amp;}mv.needsUpdate=true;}}
     if(me){ /* sit the rider in it */
@@ -4434,7 +4434,7 @@ var NET={wire:null,me:'',name:'',busy:false,note:'',friends:{},sendT:0,last:'',h
 var NET_DELAY=140,NET_COLOURS=['#ff8a3c','#3fa7e0','#5fc25f','#d86ad0','#f2c33c','#ff6b6b'];
 function netRecord(){ /* what the others get to know */
   var p=state.player,v=p.veh,h=p.horseSpot||{},r=function(n){return Math.round((n||0)*100)/100;};
-  return {g:1,n:NET.name,z:state.chapter,on:state.mode==='playing'||state.mode==='moving'?1:0,x:r(p.dx),y:r(p.s-CITY_S0),h:r(p.rel),v:r(p.speed),j:r(p.jumpY),
+  return {g:1,n:NET.name,z:state.chapter,on:/^(playing|moving|photo)$/.test(state.mode)?1:0,x:r(p.dx),y:r(p.s-CITY_S0),h:r(p.rel),v:r(p.speed),j:r(p.jumpY),
     m:p.mounted?1:0,k:v?PARK.indexOf(v):-1,o:v?r(p.stroke%1000):0,a:r(h.dx),b:r((h.s||0)-CITY_S0),c:r(h.rel),e:NET.hi,w:Math.round(worldClock.hour*1000)/1000,t:NET.joined};
 }
 function num(q,lo,hi){q=+q;return isFinite(q)?clamp(q,lo,hi):0;}
@@ -5505,6 +5505,88 @@ btnGallop.addEventListener('click',function(){
   btnGallop.classList.toggle('on',state.gallop);
   if(state.gallop)tone(440,0.18,'triangle',0.08,660);
 });
+/* ================= PHOTO MODE =================
+   C, or the camera button. The world holds still, the camera is yours, and the
+   picture comes from the same drawing you see. PHOTO.cam is only for looking. */
+var PHOTO={on:false,yaw:0,pitch:0,fov:55,look:0,ptr:{},keys:{},shot:null,name:''};
+var PHOTO_LOOKS=[['As it is',''],['Warm','sepia(.28) saturate(1.25) contrast(1.04)'],['Old photo','sepia(.85) contrast(1.05) brightness(1.03)'],['Black and white','grayscale(1) contrast(1.1)']];
+function openPhoto(){
+  if(PHOTO.on||state.mode!=='playing'||state.mission.talk||state.mission.offer||state.opening>0||!isCity())return;
+  PHOTO.on=true;state.mode='photo';PHOTO.keys={};PHOTO.ptr={};PHOTO.fov=55;var d=camera.getWorldDirection(_sc);PHOTO.yaw=Math.atan2(d.x,-d.z);PHOTO.pitch=Math.asin(clamp(d.y,-1,1));
+  camera.fov=PHOTO.fov;camera.updateProjectionMatrix();document.body.classList.add('photo');$('photoMode').classList.remove('hidden');photoLook(0);tone(880,0.08,'triangle',0.05);
+}
+function closePhoto(){
+  if(!PHOTO.on)return;PHOTO.on=false;state.mode='playing';document.body.classList.remove('photo');$('photoMode').classList.add('hidden');$('shotCard').classList.add('hidden');renderer.domElement.style.filter='';
+  camPos.copy(_desired);camera.fov=62;camera.updateProjectionMatrix();state.speed=0;['left','right','forward','rein','gallopKey'].forEach(function(k){input[k]=false;});
+}
+function photoLook(i){PHOTO.look=i%PHOTO_LOOKS.length;renderer.domElement.style.filter=PHOTO_LOOKS[PHOTO.look][1];$('lookBtn').textContent=PHOTO_LOOKS[PHOTO.look][0];}
+function photoFrame(dt){
+  var k=PHOTO.keys,f=(k.f?1:0)-(k.b?1:0),r=(k.r?1:0)-(k.l?1:0),u=(k.u?1:0)-(k.d?1:0),v=(k.fast?14:6)*dt,p=camera.position,sy=Math.sin(PHOTO.yaw),cy=Math.cos(PHOTO.yaw);
+  p.x+=(sy*f+cy*r)*v;p.z+=(-cy*f+sy*r)*v;p.y+=u*v;
+  posAt(state.s,state.dx,_p);var ex=p.x-_p.x,ez=p.z-_p.z,l=Math.hypot(ex,ez);if(l>45){p.x=_p.x+ex/l*45;p.z=_p.z+ez/l*45;}
+  var g=groundH(p.x,p.z);p.y=clamp(p.y,g+0.5,g+40);
+  var c=Math.cos(PHOTO.pitch);camera.lookAt(p.x+sy*c,p.y+Math.sin(PHOTO.pitch),p.z-cy*c);
+  if(Math.abs(camera.fov-PHOTO.fov)>0.01){camera.fov=PHOTO.fov;camera.updateProjectionMatrix();}
+}
+function takePhoto(){
+  renderer.render(scene,camera);var s=renderer.domElement,k=Math.min(1,2000/s.width),w=Math.round(s.width*k),h=Math.round(s.height*k),c=document.createElement('canvas');c.width=w;c.height=h;
+  var x=c.getContext('2d');if('filter' in x)x.filter=PHOTO_LOOKS[PHOTO.look][1]||'none';x.drawImage(s,0,0,w,h);x.filter='none';
+  var z=Math.max(13,Math.round(h*0.026));x.font='600 '+z+'px "Segoe UI",system-ui,sans-serif';x.textAlign='right';x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=z*0.4;x.fillStyle='#fff8ea';x.fillText(cityPlace()+' · Trekking in Nepal',w-z,h-z);
+  PHOTO.shot=c;PHOTO.name='nepal-'+cityPlace().toLowerCase().replace(/[^a-z]+/g,'-')+'.jpg';$('shotImg').src=c.toDataURL('image/jpeg',0.9);$('shotNote').textContent='';$('shotCard').classList.remove('hidden');
+  $('flash').classList.remove('go');void $('flash').offsetWidth;$('flash').classList.add('go');tone(1800,0.03,'square',0.05);tone(900,0.05,'square',0.05,null,0.07);
+}
+function savePhoto(){
+  if(!PHOTO.shot)return;var note=function(t){$('shotNote').textContent=t;};
+  PHOTO.shot.toBlob(function(b){
+    function plain(){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=PHOTO.name;a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},4000);note('Saved');}
+    if(!window.claude||!window.claude.use){plain();return;}
+    window.claude.use('downloads').then(function(d){if(!d){note('Press and hold the picture to save it');return;}
+      return d.save({filename:PHOTO.name,data:b}).then(function(){note('Saved');},function(e){note(e&&e.code==='declined'?'':'Press and hold the picture to save it');});});
+  },'image/jpeg',0.92);
+}
+(function(){
+  var el=$('photoMode'),P=PHOTO,KEY={KeyW:'f',ArrowUp:'f',KeyS:'b',ArrowDown:'b',KeyA:'l',ArrowLeft:'l',KeyD:'r',ArrowRight:'r',KeyE:'u',KeyQ:'d',ShiftLeft:'fast',ShiftRight:'fast'};
+  el.addEventListener('pointerdown',function(e){if(e.target!==el)return;el.setPointerCapture(e.pointerId);P.ptr[e.pointerId]=[e.clientX,e.clientY];});
+  el.addEventListener('pointermove',function(e){var q=P.ptr[e.pointerId];if(!q)return;var ids=Object.keys(P.ptr),dx=e.clientX-q[0],dy=e.clientY-q[1];
+    if(ids.length===2){var o=P.ptr[ids[0]===String(e.pointerId)?ids[1]:ids[0]],a=Math.hypot(q[0]-o[0],q[1]-o[1]),b=Math.hypot(e.clientX-o[0],e.clientY-o[1]);P.fov=clamp(P.fov*a/Math.max(20,b),12,80);}
+    else{var k=P.fov/55*0.0032;P.yaw-=dx*k;P.pitch=clamp(P.pitch+dy*k,-1.2,1.3);}
+    P.ptr[e.pointerId]=[e.clientX,e.clientY];});
+  ['pointerup','pointercancel'].forEach(function(n){el.addEventListener(n,function(e){delete P.ptr[e.pointerId];});});
+  el.addEventListener('wheel',function(e){e.preventDefault();P.fov=clamp(P.fov*(1+clamp(e.deltaY,-120,120)*0.0012),12,80);},{passive:false});
+  document.querySelectorAll('#photoMove button').forEach(function(b){var k=b.dataset.k;b.addEventListener('pointerdown',function(e){e.preventDefault();P.keys[k]=true;});['pointerup','pointerleave','pointercancel'].forEach(function(n){b.addEventListener(n,function(){P.keys[k]=false;});});});
+  $('photoGo').addEventListener('click',function(){initAudio();openPhoto();});$('photoClose').addEventListener('click',closePhoto);$('shutter').addEventListener('click',takePhoto);$('lookBtn').addEventListener('click',function(){photoLook(P.look+1);});
+  $('shotSave').addEventListener('click',savePhoto);$('shotAgain').addEventListener('click',function(){$('shotCard').classList.add('hidden');});
+  window.addEventListener('keydown',function(e){
+    if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName||''))return;
+    if(!P.on){if(e.code==='KeyC'&&!e.repeat&&state.mode==='playing'){openPhoto();e.stopImmediatePropagation();}return;}
+    e.stopImmediatePropagation();
+    if(KEY[e.code]){P.keys[KEY[e.code]]=true;e.preventDefault();}
+    else if((e.code==='Space'||e.code==='Enter')&&!e.repeat){e.preventDefault();if($('shotCard').classList.contains('hidden'))takePhoto();else savePhoto();}
+    else if(e.code==='KeyL'&&!e.repeat)photoLook(P.look+1);
+    else if(e.code==='Escape'||e.code==='KeyC'){e.preventDefault();if(!$('shotCard').classList.contains('hidden'))$('shotCard').classList.add('hidden');else if(!e.repeat)closePhoto();}
+  },true);
+  window.addEventListener('keyup',function(e){if(KEY[e.code])P.keys[KEY[e.code]]=false;},true);
+})();
+/* ================= THUMB STICK =================
+   On a touch screen one thumb steers and rides: up goes, down slows, sideways turns.
+   input.steer is how far it leans, so a small lean is a gentle turn. */
+function steer(){return input.steer||((input.right?1:0)-(input.left?1:0));}
+(function(){
+  var el=$('stick'),nub=$('nub'),id=null,cx=0,cy=0,R=52;
+  function touch(){document.body.classList.add('touch');}
+  if(window.matchMedia&&matchMedia('(pointer:coarse)').matches)touch();
+  window.addEventListener('touchstart',touch,{once:true,passive:true});
+  function set(x,y){
+    var l=Math.hypot(x,y),k=l>R?R/l:1;x*=k;y*=k;nub.style.transform='translate('+x+'px,'+y+'px)';x/=R;y/=R;
+    var a=Math.abs(x)<0.16?0:(Math.abs(x)-0.16)/0.84*(x<0?-1:1);
+    input.steer=a;input.left=a<0;input.right=a>0;input.forward=y<-0.28||(l>R*0.6&&y<0.3);input.rein=y>0.55;
+  }
+  function end(e){if(id===null||e&&e.pointerId!==id)return;id=null;nub.style.transform='';input.steer=0;input.left=input.right=input.forward=input.rein=false;el.classList.remove('on');}
+  el.addEventListener('pointerdown',function(e){if(id!==null)return;e.preventDefault();initAudio();id=e.pointerId;el.setPointerCapture(id);var b=el.getBoundingClientRect();cx=b.left+b.width/2;cy=b.top+b.height/2;el.classList.add('on');set(e.clientX-cx,e.clientY-cy);});
+  el.addEventListener('pointermove',function(e){if(e.pointerId===id)set(e.clientX-cx,e.clientY-cy);});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(function(n){el.addEventListener(n,end);});
+  el.addEventListener('contextmenu',function(e){e.preventDefault();});window.addEventListener('blur',function(){end();});
+})();
 var keyMap={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowDown:'rein',KeyS:'rein'};
 function skipOpening(){if(state.opening>0&&state.opening<OPENING.sec-0.8&&state.mode==='playing'){state.opening=0.001;return true;}return false;}
 window.addEventListener('pointerdown',skipOpening);
@@ -5691,7 +5773,7 @@ function updatePlaying(dt,t){
   if(state.veh){vehSim(dt);btnGallop.classList.toggle('on',!!(state.gallop||input.gallopKey));return;}
   if(state.hopT>0){state.hopT-=dt;state.speed=0;return;}      /* mid-hop: getting on or off */
   if(state.wantOff&&state.grounded&&state.speed<1.2){dismountHorse();return;}
-  var turn=(input.right?1:0)-(input.left?1:0);
+  var turn=steer();
   var sunsetScene=ch.theme==='sunset';
   var walking=sunsetScene&&!state.mounted;
   var wantFast=!walking&&(state.gallop||input.gallopKey)&&!(input.rein&&!plane)
@@ -5883,7 +5965,7 @@ function handleSimEvents(){
     else if(e.type==='tooLow')showToast('Too low! Climb!');
     else if(e.type==='edge'){if(!state.edgeT||performance.now()>state.edgeT){state.edgeT=performance.now()+6000;showToast('The map ends here for now');}
     }else if(e.type==='offer'){showOffer();
-    }else if(e.type==='talk'){showTalk();
+    }else if(e.type==='talk'){if(state.mission.talk)showTalk();
     }else if(e.type==='give'){sfxBell();
     }else if(e.type==='talkEnd'){hideTalk();if(!e.due)missionLook(false);if(e.due){storyGoal();missionLook(true);tone(659,0.3,'triangle',0.09);tone(880,0.5,'triangle',0.08,null,0.14);if(e.step===2)showToast('Press I to look at the photo');}
     }else if(e.type==='missionOn'){hideOffer();storyGoal();missionLook(true);sfxNeigh();tone(523,0.3,'triangle',0.1);tone(659,0.3,'triangle',0.1,null,0.14);tone(784,0.6,'triangle',0.1,null,0.28);
@@ -6057,7 +6139,7 @@ function placeAvatar(dt,t,snap){
     var slope=Math.atan2(groundY(state.s+kc,state.dx+ks)-groundY(state.s-kc,state.dx-ks),6);
     avatar.rotation.x=clamp(slope,-0.4,0.45)+(state.grounded?0:clamp(state.jumpV*0.016,-0.22,0.2));
     var lean=(state.ride==='bike'||state.ride==='vr')?0.5:(state.ride==='car'?0.08:0.16);
-    avatar.rotation.z=lerp(avatar.rotation.z,-(isCity()?((input.right?1:0)-(input.left?1:0))*0.5:state.rel)*lean*clamp(state.speed/14,0,1.2),snap?1:dt*6);
+    avatar.rotation.z=lerp(avatar.rotation.z,-(isCity()?steer()*0.5:state.rel)*lean*clamp(state.speed/14,0,1.2),snap?1:dt*6);
   }
   avatar.visible=!(state.invuln>0&&Math.floor(t*10)%2===0);
   return yaw;
@@ -6066,6 +6148,7 @@ function placeAvatar(dt,t,snap){
 var camPos=new THREE.Vector3(0,8,18),camTarget=new THREE.Vector3();
 var _desired=new THREE.Vector3(),_look=new THREE.Vector3();
 function updateCamera(dt,t){
+  if(PHOTO.on){photoFrame(dt);placeSun(camera.position.y);return;}
   posAt(state.s,state.dx,_p);
   headingVec(_p2);
   var plane=state.ride==='plane';
