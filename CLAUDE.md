@@ -61,10 +61,11 @@ A momo seller sends you to a grandfather who never reached base camp. He gives y
 
 Step 13 also holds: waterfalls, big hills, stone steps, wooden and stone homestays, trekkers, tourists and locals walking both ways, chickens; homestays as save points (rest, eat dal bhat, the game saves, you wake to a new view); snow that starts to fall near the top; danger from Himalayan black bears and snow leopards (tigers do not live up there).
 
-## What exists today (version 9)
+## What exists today (version 10)
 
 - Step 1, done: Pokhara is 6.4 by 6.4 km at true size, with 25,688 houses and 316 km of roads and paths: the whole of Fewa Lake, Damside, the Peace Pagoda, Khapaudi, Pame and Sarangkot. It is cut into 64 map files and loaded near the player only.
 - Step 2, done: the full 86 km line. In Pokhara the trail follows Lakeside road, Hallan Chowk and the road to Zero Kilometer. Then three real stretches on the way: Nayapul to Birethanti, the Jhinu bridge to Chhomrong, and the Sanctuary up to ABC. A travel card covers the gaps.
+- Step 3, done: the map of all Nepal (`THE BIG MAP`), made by `tools/nepal.py`. `worldIcons()` lists what the player left standing. The outline is Nepal's official one, with Limpiyadhura, Lipulekh and Kalapani.
 - Step 4, partly: real 3D peaks on the trek, a drawn range behind Pokhara.
 - Step 5, mostly: the 30 minute day, starting before sunrise.
 - Step 7, partly: wind, hooves, bells, water, birds, crickets, distant music. Few people, almost no animals or traffic.

@@ -212,6 +212,13 @@
     .ctlGroup{gap:6px}#controls{padding:0 10px}
     #toast{top:calc(148px + env(safe-area-inset-top,0px))}
   }
+  #world{position:fixed;inset:0;z-index:40;display:none;background:#d9cfb8}#world.on{display:block}
+  #worldMap{width:100%;height:100%;display:block;touch-action:none;cursor:grab}#worldMap:active{cursor:grabbing}
+  #world button{width:52px;height:52px;border:0;border-radius:14px;background:rgba(255,252,242,.95);color:#3b2c1a;font:800 25px system-ui,sans-serif;box-shadow:0 2px 10px rgba(40,25,10,.35);cursor:pointer}
+  #worldTop{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top))}
+  #worldBtns{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(34px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+  #worldNote{position:absolute;transform:translate(-50%,-100%);background:rgba(40,34,46,.92);color:#fff;font-weight:700;padding:9px 14px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}#worldNote.on{opacity:1}
+  #worldCredit{position:absolute;left:10px;bottom:max(6px,env(safe-area-inset-bottom));font:600 11px system-ui,sans-serif;color:#4a3d2c;background:rgba(255,252,242,.75);padding:3px 8px;border-radius:8px}
   #loading{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:linear-gradient(#27406b,#d98a5a);color:#fff;font:600 17px system-ui,sans-serif;transition:opacity .6s}
   #loading b{font-size:34px}#loading.off{opacity:0;pointer-events:none}
   .rideBtn[data-ride=vr],.rideBtn[data-ride=plane]{display:none} /* kept, not shown */
@@ -225,6 +232,10 @@
 
 <!-- THE MAP: start menu + in-game map -->
 <div id="travel"><canvas id="travelMap"></canvas><div id="travelTop"><b id="travelTitle"></b><span id="travelAlt"></span><small id="travelKm"></small></div><div id="travelCredit">© OpenStreetMap contributors</div></div>
+<div id="world"><canvas id="worldMap"></canvas><div id="worldNote"></div>
+  <div id="worldTop"><button id="worldClose" aria-label="Back to the ride">✕</button></div>
+  <div id="worldBtns"><button id="worldIn" aria-label="Zoom in">+</button><button id="worldOut" aria-label="Zoom out">−</button><button id="worldMe" aria-label="Find me">◎</button><button id="worldAll" aria-label="All of Nepal">🇳🇵</button></div>
+  <div id="worldCredit">© OpenStreetMap contributors · Overture Maps · Natural Earth</div></div>
 <div id="mapLayer" class="behind">
   <svg id="mapFallback" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Schematic map of Nepal showing the Kathmandu ride, the Pokhara to Annapurna Base Camp route, the Kathmandu to Everest route, and the future road to Mustang">
       <rect width="800" height="600" fill="#dfe9dc"/>

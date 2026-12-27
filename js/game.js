@@ -4386,6 +4386,7 @@ mapCloseBtn.addEventListener('click',closeMap);
 function openMap(){
   if(state.mode!=='playing'&&state.mode!=='paused')return;
   state.prevMode=state.mode;state.mode='map';
+  if(isCity()){openWorld();return;}
   var ml=$('mapLayer');ml.classList.remove('behind');
   $('menuSheet').classList.add('hidden');
   $('mapTitle').classList.add('hidden');
@@ -4395,7 +4396,112 @@ function openMap(){
   measureMenu();
   window.dispatchEvent(new Event('resize'));
 }
+/* ================= THE BIG MAP =================
+   All of Nepal on one screen: drag to move, wheel or pinch to zoom. Only the
+   Pokhara and Annapurna part is open; the rest is gray, with a lock. Close up
+   you see the real streets. Icons show you and whatever you left standing. */
+var NP=null,npImg=null,openImg=null,wm={cx:84,cy:28.3,z:100,vx:0,on:false,ptr:{},moved:0,note:0};
+var NP_TOWNS=[['Pokhara','पोखरा',28.2095,83.9575,1],['Kathmandu','काठमाडौं',27.7017,85.3206,1],['Biratnagar','विराटनगर',26.4542,87.2797,2],['Birgunj','वीरगञ्ज',27.0104,84.877,3],['Janakpur','जनकपुर',26.7288,85.9244,2],['Bharatpur','भरतपुर',27.6833,84.4333,3],['Butwal','बुटवल',27.7006,83.4484,3],['Lumbini','लुम्बिनी',27.4697,83.2756,2],['Nepalgunj','नेपालगञ्ज',28.05,81.6167,2],['Surkhet','सुर्खेत',28.6,81.6333,3],['Dhangadhi','धनगढी',28.6852,80.6216,2],['Jumla','जुम्ला',29.2742,82.1838,2],['Ilam','इलाम',26.9117,87.9237,3],['Namche','नाम्चे',27.8069,86.714,3],['Jomsom','जोमसोम',28.7806,83.7228,3],['Gorkha','गोरखा',28,84.6333,3]];
+var NP_PEAKS=[['Everest','सगरमाथा',27.9881,86.925,1],['Kanchenjunga','कञ्चनजङ्घा',27.7025,88.1475,1],['Dhaulagiri','धौलागिरी',28.6967,83.4875,1],['Manaslu','मनास्लु',28.5497,84.5597,1],['Annapurna I','अन्नपूर्ण',28.5961,83.8203,2],['Machhapuchhre','माछापुच्छ्रे',28.4972,83.9462,2],['Annapurna South','अन्नपूर्ण दक्षिण',28.5186,83.8064,3],['Annapurna II','अन्नपूर्ण २',28.5358,84.1214,3],['Makalu','मकालु',27.8897,87.0886,2],['Api','अपि',30.0044,80.9328,2]];
+var NP_K=0.8797;   /* a degree of longitude against one of latitude, here */
+function WX(l){return wm.W/2+(l-wm.cx)*NP_K*wm.z;}
+function WY(l){return wm.H/2-(l-wm.cy)*wm.z;}
+function openWorld(){
+  if(!NP){loadMap('nepal',function(){NP=MAPS.nepal;npImg=new Image();npImg.onload=drawWorld;npImg.src='maps/nepal.jpg';openImg=new Image();openImg.onload=drawWorld;openImg.src='maps/open.jpg';openWorld();});return;}
+  var ll=playerLatLng();wm.on=true;$('world').classList.add('on');document.body.classList.add('mapping');sizeWorld();
+  wm.fit=Math.min(wm.W/(8.3*NP_K),wm.H/4.35);
+  wm.cx=ll.lng;wm.cy=ll.lat;wm.z=wm.H/0.06;wm.note=0;                       /* you first; zoom out to see the country */
+  worldFly(ll.lng,ll.lat,Math.min(wm.H,wm.W)/0.045,true);drawWorld();
+}
+function closeWorld(){wm.on=false;$('world').classList.remove('on');document.body.classList.remove('mapping');}
+function sizeWorld(){var cv=$('worldMap'),d=Math.min(2,window.devicePixelRatio||1);wm.W=cv.clientWidth;wm.H=cv.clientHeight;cv.width=Math.round(wm.W*d);cv.height=Math.round(wm.H*d);wm.d=d;}
+function worldClamp(){wm.z=clamp(wm.z,wm.fit*0.95,wm.H/0.004);var b=NP.box,hw=wm.W/2/wm.z/NP_K,hh=wm.H/2/wm.z;
+  wm.cx=hw*2>b[1]-b[0]?(b[0]+b[1])/2:clamp(wm.cx,b[0]+hw,b[1]-hw);wm.cy=hh*2>b[3]-b[2]?28.4:clamp(wm.cy,b[2]+hh,b[3]-hh);}
+function worldZoom(k,x,y){var l=(x-wm.W/2)/wm.z/NP_K+wm.cx,a=wm.cy-(y-wm.H/2)/wm.z;wm.z*=k;wm.z=clamp(wm.z,wm.fit*0.95,wm.H/0.004);wm.cx=l-(x-wm.W/2)/wm.z/NP_K;wm.cy=a+(y-wm.H/2)/wm.z;drawWorld();}
+var worldAnim=0;
+function worldFly(lng,lat,z,now){ /* glide there */
+  var id=++worldAnim;if(now){wm.cx=lng;wm.cy=lat;wm.z=z;return;}
+  var a=[wm.cx,wm.cy,Math.log(wm.z)],b=[lng,lat,Math.log(z)],t0=performance.now();
+  (function step(){if(id!==worldAnim||!wm.on)return;var t=clamp((performance.now()-t0)/900,0,1),e=t*t*(3-2*t);wm.z=Math.exp(lerp(a[2],b[2],e));
+    /* pan in step with the zoom, so the target stays in sight */
+    var f=Math.abs(b[2]-a[2])<0.05?e:(1/wm.z-Math.exp(-a[2]))/(Math.exp(-b[2])-Math.exp(-a[2]));wm.cx=lerp(a[0],b[0],f);wm.cy=lerp(a[1],b[1],f);drawWorld();if(t<1)requestAnimationFrame(step);})();
+}
+function npLines(x,list,close){x.beginPath();list.forEach(function(l){for(var i=0;i<l.length;i+=2)x[i?'lineTo':'moveTo'](WX(NP.box[0]+l[i]/1e4),WY(NP.box[2]+l[i+1]/1e4));if(close)x.closePath();});}
+function npLabel(x,px,py,a,b,size,c,used,left){
+  x.font='700 '+size+'px system-ui,'+NE_FONT;var w=Math.max(x.measureText(a).width,b?x.measureText(b).width*0.86:0)+12,h=size*(b?2.2:1.3);
+  if(used.some(function(u){return Math.abs(u[0]-px-w/2)<(u[2]+w)/2&&Math.abs(u[1]-py)<(u[3]+h)/2;}))return false;used.push([px+w/2,py,w,h]);
+  x.textAlign='left';x.textBaseline='middle';x.lineJoin='round';x.lineWidth=4;x.strokeStyle='rgba(255,252,240,.9)';x.fillStyle=c;
+  x.strokeText(a,px+10,py-(b?size*0.5:0));x.fillText(a,px+10,py-(b?size*0.5:0));if(b){x.font='600 '+Math.round(size*0.86)+'px system-ui,'+NE_FONT;x.strokeText(b,px+10,py+size*0.55);x.fillText(b,px+10,py+size*0.55);}return true;}
+function townLayer(x){ /* the real streets of Pokhara, from the map in memory */
+  var D=MAPS['pokhara/base'],C=ZONES.lakeside.loaded;if(!C||!C.fh)return;
+  var Z=ZONES.lakeside,m=wm.z/110830,kx=wm.z*NP_K/98100,ox=WX(Z.lng),oy=WY(Z.lat),X=function(q){return ox+q*kx;},Y=function(q){return oy-q*m;};
+  var x0=-ox/kx,x1=(wm.W-ox)/kx,y1=oy/m,y0=(oy-wm.H)/m,a=smooth(6000,11000,wm.z),i;if(a<=0||x1<D.x0||x0>D.x0+6400||y1<D.y0||y0>D.y0+6400)return;
+  x.save();x.globalAlpha=a;x.beginPath();x.rect(X(D.x0),Y(D.y0+6400),6400*kx,6400*m);x.clip();
+  if(!C.big){var cv=C.big=document.createElement('canvas');cv.width=cv.height=640;var c=cv.getContext('2d'),im=c.createImageData(640,640),kc=[[221,226,184],[233,225,207],[230,220,192],[230,223,198],[217,219,166],[169,196,140]];
+    for(var j=0;j<640;j++)for(i=0;i<640;i++){var k=(639-j)*D.nx+i,q=kc[C.k[k]]||kc[0],l=clamp(1+(C.h[k+1]-C.h[k]-(C.h[k+D.nx]-C.h[k]))/D.q/D.g*0.35,0.72,1.18),o=(j*640+i)*4;im.data[o]=q[0]*l;im.data[o+1]=q[1]*l;im.data[o+2]=q[2]*l;im.data[o+3]=255*smooth(0,34,Math.min(i,j,639-i,639-j));}
+    c.putImageData(im,0,0);}
+  x.drawImage(C.big,X(D.x0),Y(D.y0+6400),6400*kx,6400*m);
+  x.fillStyle='#7fb4d6';x.beginPath();for(i=0;i<D.w.length;i+=2)x.lineTo(X(D.w[i]),Y(D.w[i+1]));x.fill();
+  x.fillStyle='#8fb56a';x.beginPath();x.arc(X(-388),Y(-225),Math.max(2,28*m),0,7);x.fill();
+  if(m>0.12){x.fillStyle='#cbbca2';C.fh.forEach(function(b){if(b[0]<x0-20||b[0]>x1+20||b[1]<y0-20||b[1]>y1+20)return;var c=Math.cos(b[4])*m/2,s=-Math.sin(b[4])*m/2,a=b[2],d=b[3],px=X(b[0]),py=Y(b[1]);
+    if(m<0.35){x.fillRect(px-a*m/2,py-d*m/2,Math.max(1,a*m),Math.max(1,d*m));return;}
+    x.beginPath();x.moveTo(px+a*c-d*s,py+a*s+d*c);x.lineTo(px+a*c+d*s,py+a*s-d*c);x.lineTo(px-a*c+d*s,py-a*s-d*c);x.lineTo(px-a*c-d*s,py-a*s+d*c);x.fill();});}
+  x.lineJoin=x.lineCap='round';[3,2,1,0].forEach(function(k){if(k&&m<[0,0.07,0.1,0.14][k])return;x.strokeStyle=['#6b6259','#ffffff','#fff6e0','#a58f6c'][k];x.lineWidth=Math.max([2,1,0.8,0.7][k],[10,5,3,2][k]*m);if(k===3)x.setLineDash([4,3]);else x.setLineDash([]);x.beginPath();
+    C.roads.forEach(function(r){if(r.k!==k)return;var on=false;r.p.forEach(function(p){on=on||p[0]>x0-300&&p[0]<x1+300&&p[1]>y0-300&&p[1]<y1+300;});if(on)r.p.forEach(function(p,i){x[i?'lineTo':'moveTo'](X(p[0]),Y(p[1]));});});x.stroke();});
+  x.setLineDash([]);x.restore();
+}
+function drawPin(x,px,py,icon,c){x.save();x.translate(px,py);x.fillStyle=c;x.strokeStyle='#fff';x.lineWidth=3;x.beginPath();x.moveTo(0,0);x.bezierCurveTo(-24,-24,-17,-46,0,-46);x.bezierCurveTo(17,-46,24,-24,0,0);x.fill();x.stroke();x.font='20px system-ui';x.textAlign='center';x.textBaseline='middle';x.fillText(icon,0,-27);x.restore();}
+function drawWorld(){
+  if(!wm.on||!NP)return;worldClamp();
+  var x=$('worldMap').getContext('2d'),b=NP.box,used=[],z=wm.z,i;x.setTransform(wm.d,0,0,wm.d,0,0);x.fillStyle='#d9cfb8';x.fillRect(0,0,wm.W,wm.H);
+  if(npImg&&npImg.complete&&npImg.naturalWidth)x.drawImage(npImg,WX(b[0]),WY(b[3]),(b[1]-b[0])*NP_K*z,(b[3]-b[2])*z);
+  var near=smooth(300,600,z);
+  if(near>0&&openImg.complete&&openImg.naturalWidth){var nb=NP.near;x.save();npLines(x,NP.open,true);x.clip();x.globalAlpha=near;x.drawImage(openImg,WX(nb[0]),WY(nb[3]),(nb[2]-nb[0])*NP_K*z,(nb[3]-nb[1])*z);x.restore();}
+  x.lineJoin=x.lineCap='round';npLines(x,NP.rivers);x.strokeStyle='rgba(90,130,165,.75)';x.lineWidth=1.6;x.stroke();
+  npLines(x,NP.prov);x.strokeStyle='rgba(90,80,90,.4)';x.lineWidth=1.2;x.setLineDash([6,5]);x.stroke();x.setLineDash([]);
+  npLines(x,NP.border,true);x.strokeStyle='#fff8e6';x.lineWidth=5;x.stroke();x.strokeStyle='#b23a30';x.lineWidth=2.2;x.stroke();
+  npLines(x,NP.open,true);x.strokeStyle='rgba(255,210,62,.45)';x.lineWidth=9;x.stroke();x.strokeStyle='#ffd23e';x.lineWidth=3;x.stroke();
+  townLayer(x);
+  /* the way to base camp */
+  var R=ROUTE_DATA;if(state.mission.on||state.mission.asked||z>900){x.beginPath();for(i=0;i<R.km.length;i++){var p=routeLL(i);x[i?'lineTo':'moveTo'](WX(p[0]),WY(p[1]));}
+    x.strokeStyle='rgba(120,60,0,.7)';x.lineWidth=z>900?7:4;x.stroke();x.strokeStyle='#ffd23e';x.lineWidth=z>900?4:2;x.stroke();}
+  if(isCity()&&state.mission.on){var rt=routeFrom(state.dx,state.s-CITY_S0,1e9);x.beginPath();rt.forEach(function(p,i){x[i?'lineTo':'moveTo'](WX(ZONE.lng+p[0]/98100),WY(ZONE.lat+p[1]/110830));});x.strokeStyle='rgba(120,60,0,.7)';x.lineWidth=9;x.stroke();x.strokeStyle='#ffd23e';x.lineWidth=5.5;x.stroke();}
+  /* names */
+  var sm=wm.W<600,ll=playerLatLng();used.push([WX(ll.lng),WY(ll.lat)-14,44,60]);
+  /* locks on the closed parts */
+  if(z<1500)[[29.25,82.2],[28.3,82.2],[27.55,84.9],[27.3,86.6],[28.95,81],[28.35,85.05]].forEach(function(q){var px=WX(q[1]),py=WY(q[0]);used.push([px,py,36,36]);var k=sm?0.8:1;x.save();x.translate(px,py);x.scale(k,k);x.fillStyle='rgba(60,54,66,.82)';x.beginPath();x.arc(0,0,17,0,7);x.fill();x.strokeStyle='#fff';x.lineWidth=2.4;x.beginPath();x.arc(0,-4,5,Math.PI,0);x.stroke();x.fillStyle='#fff';x.fillRect(-7,-4,14,11);x.restore();});
+  if(z>1100)R.n.forEach(function(n){var p=routeLL(n[1]),px=WX(p[0]),py=WY(p[1]);if(px<-80||px>wm.W+80||py<0||py>wm.H)return;if(npLabel(x,px,py,n[0],'',13,'#4a2a10',used)){x.fillStyle='#fff';x.strokeStyle='#4a2a10';x.lineWidth=2;x.beginPath();x.arc(px,py,4,0,7);x.fill();x.stroke();}});
+  if(z>9000)ZONES.lakeside.places.forEach(function(q){npLabel(x,WX(83.9575+q[1]/98100)-10,WY(28.2095+q[2]/110830),q[0],'',14,'#3b2c1a',used);});
+  NP_PEAKS.forEach(function(q){if(z<(q[4]===1?0:q[4]===2?260:900))return;var px=WX(q[3]),py=WY(q[2]);if(npLabel(x,px+4,py,q[1],q[0],sm?12:13,'#33415f',used)){x.fillStyle='#fff';x.strokeStyle='#33415f';x.lineWidth=2;x.beginPath();x.moveTo(px-9,py+6);x.lineTo(px,py-9);x.lineTo(px+9,py+6);x.closePath();x.fill();x.stroke();}});
+  if(z<9000)NP_TOWNS.forEach(function(q){if(z<(q[4]===1?0:q[4]===2?130:210))return;var px=WX(q[3]),py=WY(q[2]);if(npLabel(x,px,py,q[1],q[0],q[4]===1?(sm?14:17):13,'#2a2018',used)){x.fillStyle=q[0]==='Pokhara'?'#e8502e':'#5c5560';x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(px,py,q[4]===1?6:4,0,7);x.fill();x.stroke();}});
+  /* what you left behind, and you */
+  worldIcons().forEach(function(q){drawPin(x,WX(q[1]),WY(q[2]),q[0],q[3]);});
+  var px=WX(ll.lng),py=WY(ll.lat),r=isCity()?state.rel:0;x.save();x.translate(px,py);x.fillStyle='rgba(232,80,46,.25)';x.beginPath();x.arc(0,0,24,0,7);x.fill();x.rotate(r);x.beginPath();x.moveTo(0,-17);x.lineTo(12,13);x.lineTo(0,6);x.lineTo(-12,13);x.closePath();x.fillStyle='#e8502e';x.strokeStyle='#fff';x.lineWidth=3;x.fill();x.stroke();x.restore();
+}
+function placeLL(s,dx){return isCity()?[ZONE.lng+dx/98100,ZONE.lat+(s-CITY_S0)/110830]:[playerLatLng().lng,playerLatLng().lat];}
+function worldIcons(){var o=[];if(!state.mounted&&horseGap()>6){var q=placeLL(state.horseSpot.s,state.horseSpot.dx);o.push(['🐎',q[0],q[1],'#7a4a22']);}return o;}
+function inOpen(l,a){var c=false;NP.open.forEach(function(r){for(var i=0,j=r.length-2;i<r.length;j=i,i+=2){var xi=NP.box[0]+r[i]/1e4,yi=NP.box[2]+r[i+1]/1e4,xj=NP.box[0]+r[j]/1e4,yj=NP.box[2]+r[j+1]/1e4;if((yi>a)!==(yj>a)&&l<(xj-xi)*(a-yi)/(yj-yi)+xi)c=!c;}});return c;}
+(function(){
+  var cv=$('worldMap'),pt=wm.ptr,note=null;
+  function list(){return Object.keys(pt).map(function(k){return pt[k];});}
+  cv.addEventListener('pointerdown',function(e){worldAnim++;cv.setPointerCapture(e.pointerId);pt[e.pointerId]=[e.clientX,e.clientY];wm.moved=0;});
+  cv.addEventListener('pointermove',function(e){var q=pt[e.pointerId];if(!q)return;var l=list();
+    if(l.length===2){var o=l[0]===q?l[1]:l[0],d0=Math.hypot(q[0]-o[0],q[1]-o[1]),d1=Math.hypot(e.clientX-o[0],e.clientY-o[1]);wm.cx-=(e.clientX-q[0])/2/wm.z/NP_K;wm.cy+=(e.clientY-q[1])/2/wm.z;pt[e.pointerId]=[e.clientX,e.clientY];worldZoom(d1/Math.max(1,d0),(e.clientX+o[0])/2,(e.clientY+o[1])/2);wm.moved=99;return;}
+    wm.moved+=Math.abs(e.clientX-q[0])+Math.abs(e.clientY-q[1]);wm.cx-=(e.clientX-q[0])/wm.z/NP_K;wm.cy+=(e.clientY-q[1])/wm.z;pt[e.pointerId]=[e.clientX,e.clientY];drawWorld();});
+  function up(e){if(pt[e.pointerId]&&wm.moved<8&&e.type==='pointerup'&&NP){var l=(e.clientX-wm.W/2)/wm.z/NP_K+wm.cx,a=wm.cy-(e.clientY-wm.H/2)/wm.z,n=$('worldNote');
+      if(!inOpen(l,a)){n.textContent='🔒 Not open yet';n.style.left=clamp(e.clientX,90,wm.W-90)+'px';n.style.top=Math.max(70,e.clientY-20)+'px';n.classList.add('on');clearTimeout(note);note=setTimeout(function(){n.classList.remove('on');},1400);}}
+    delete pt[e.pointerId];}
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  cv.addEventListener('wheel',function(e){e.preventDefault();worldAnim++;worldZoom(Math.exp(-clamp(e.deltaY,-120,120)*0.0024),e.clientX,e.clientY);},{passive:false});
+  $('worldIn').addEventListener('click',function(){worldFly(wm.cx,wm.cy,Math.min(wm.H/0.004,wm.z*2.4));});
+  $('worldOut').addEventListener('click',function(){worldFly(wm.cx,wm.cy,Math.max(wm.fit,wm.z/2.4));});
+  $('worldMe').addEventListener('click',function(){var l=playerLatLng();worldFly(l.lng,l.lat,Math.min(wm.H,wm.W)/0.03);});
+  $('worldAll').addEventListener('click',function(){worldFly(84.1,28.4,wm.fit);});
+  $('worldClose').addEventListener('click',function(){closeMap();});
+  window.addEventListener('resize',function(){if(wm.on){sizeWorld();drawWorld();}});
+})();
 function closeMap(){
+  if(wm.on){closeWorld();state.mode=state.prevMode==='paused'?'paused':'playing';return;}
   $('mapLayer').classList.add('behind');
   mapCloseBtn.classList.add('hidden');
   $('mapPos').classList.add('hidden');
