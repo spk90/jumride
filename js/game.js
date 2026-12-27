@@ -1199,7 +1199,7 @@ function wallGap(x,y,r){ /* nearest wall within r: distance and the way out */
 }
 function cityFree(x,y,r){return dryAt(x,y)&&!insideHouse(x,y)&&!wallGap(x,y,r);}
 function cityMove(s0,x0){ /* keep the player out of walls and water; slides along them */
-  var x=state.dx,y=state.s-CITY_S0,ox=x0,oy=s0-CITY_S0,r=state.mounted?1.0:0.45,D=CITY_DATA,hit=false,i;
+  var x=state.dx,y=state.s-CITY_S0,ox=x0,oy=s0-CITY_S0,r=state.veh?VEH[state.veh.kind].r:state.mounted?1.0:0.45,D=CITY_DATA,hit=false,i;
   var bx0=D.x0+14,bx1=D.x0+D.g*(D.nx-1)-14,by0=D.y0+14,by1=D.y0+D.g*(D.ny-1)-14;
   if(x<bx0||x>bx1||y<by0||y>by1){x=clamp(x,bx0,bx1);y=clamp(y,by0,by1);if(state.speed>1)emitSim('edge',{});state.speed*=0.9;}
   for(i=0;i<3;i++){var g=wallGap(x,y,r);if(!g)break;x+=g[1]*(r-g[0]+0.01);y+=g[2]*(r-g[0]+0.01);
@@ -1825,7 +1825,7 @@ function buildCityScene(){
   var ix=-388,iy=-225;holyPlaces();
   makeStupa(iy+CITY_S0+6,ix+19,0.4);
   for(i=0;i<3;i++)makeBoat(iy+CITY_S0-6+i*5,-346+i,i,false,Math.PI/2+0.2*i);
-  peacePagoda();
+  peacePagoda();buildPark();
   /* boats: moored in rows along the town shore, and a few out on the water */
   var n=0,y;for(y=-330;y<900&&n<46;y+=6.5){if(vnoise(y*0.03,3)<0.5)continue;
     for(var x=-60;x>-470;x-=2)if(cityY(x,y)<-0.45){makeBoat(y+CITY_S0,x-0.5,n,false,Math.PI/2+rand(-0.25,0.25));n++;break;}}
@@ -3947,7 +3947,7 @@ var LINES={ /* [Nepali, meaning]. The owner checks these. */
   monk:[['टाशी देलेक।','Good luck and peace.']]
 };
 var LIFE={list:[],cols:[],kinds:null,say:null,sayWait:4,birds:null,smoke:null,lights:null,fill:0,near:0,engine:null};
-var LK={man:0,woman:1,kid:2,trekker:3,doko:4,monk:5,moto:6,taxi:7,bus:8,van:9,dog:10,cow:11,hen:12,goat:13};
+var LK={man:0,woman:1,kid:2,trekker:3,doko:4,monk:5,moto:6,taxi:7,bus:8,van:9,dog:10,cow:11,hen:12,goat:13,boat:14};
 /* ---- shapes: boxes and balls baked into one, with limbs the graphics card swings ---- */
 function lifeGeo(parts){ /* [geo,colour,x,y,z,sx,sy,sz,{l:[pivotY,pivotZ,swing],t:tinted,rx,rz,flat}] */
   var g=partGeo(parts.map(function(p){var o=p[8]||{};return [p[0],p[1],p[2],p[3],p[4],p[5],p[6],p[7],o.flat,o.rx,o.rz];})),n=g.attributes.position.count,L=new Float32Array(n*3),T=new Float32Array(n),k=0;
@@ -3979,6 +3979,7 @@ function lifeKinds(){
   var moto=[];wheels(moto,0,[-0.66,0.66],0.31,0.12);
   moto.push([B,0xffffff,0,0.74,0.12,0.3,0.26,0.56,{t:1}],[B,0x1c1c20,0,0.8,-0.36,0.28,0.12,0.76],[B,0x3a3a40,0,0.46,0.02,0.26,0.36,0.5],[C,0x9a9a9e,0,0.72,0.56,0.07,0.86,0.07,{rx:-0.36}],[B,0x222226,0,1.08,0.42,0.66,0.05,0.05],[S,0xfff2cc,0,0.9,0.66,0.2,0.2,0.16],[B,0xc22a20,0,0.76,-0.76,0.16,0.08,0.05],
     [T,0x4a6a8f,0,1.22,-0.2,0.48,0.62,0.38,{rx:0.14}],[S,0xc7422e,0,1.74,-0.12,0.42,0.42,0.44],[B,0x16181c,0,1.73,0.08,0.32,0.15,0.08]);
+  var motoBare=moto.length-3;
   [-1,1].forEach(function(s){moto.push([C,0x3a3f4c,s*0.2,0.78,0.02,0.17,0.62,0.17,{rx:1.15}],[C,0x3a3f4c,s*0.22,0.48,0.26,0.14,0.5,0.14],[C,0x4a6a8f,s*0.3,1.22,0.1,0.12,0.62,0.12,{rx:-1.05}]);});
   function car(h,bodyC){var q=[];wheels(q,0.68,[-1.15,1.2],0.31,0.18);q.push([B,bodyC,0,0.62,0,1.5,0.5,3.6,{t:1}],[B,bodyC,0,1.02,-0.15,1.42,0.34,2.5,{t:1}],[B,0x20303a,0,1.18,-0.2,1.36,h,2.2],[B,bodyC,0,1.18+h/2,-0.25,1.34,0.08,1.9,{t:1}],[B,0xfff2cc,-0.5,0.68,1.81,0.3,0.16,0.04],[B,0xfff2cc,0.5,0.68,1.81,0.3,0.16,0.04],[B,0xc22a20,-0.56,0.72,-1.81,0.22,0.18,0.04],[B,0xc22a20,0.56,0.72,-1.81,0.22,0.18,0.04],[B,0x2a2a2e,0,0.42,1.8,1.5,0.16,0.12],[B,0x2a2a2e,0,0.42,-1.8,1.5,0.16,0.12]);return q;}
   var taxi=car(0.5,0xffffff);taxi.push([B,0xf4c542,0,1.56,-0.1,0.5,0.16,0.2]);
@@ -3992,7 +3993,8 @@ function lifeKinds(){
   var hen=[[S,0xffffff,0,0.26,0,0.24,0.26,0.36,{t:1}],[K,0xffffff,0,0.38,-0.2,0.2,0.3,0.16,{t:1,rx:-0.6}],[C,0xe0a030,-0.05,0.08,0,0.025,0.16,0.025],[C,0xe0a030,0.05,0.08,0,0.025,0.16,0.025]],pk={l:[0.3,0.06,0.9]};hen.push([C,0xffffff,0,0.4,0.15,0.09,0.24,0.09,{l:pk.l,t:1}],[S,0xffffff,0,0.52,0.18,0.12,0.12,0.13,{l:pk.l,t:1}],[K,0xe0a030,0,0.51,0.27,0.04,0.09,0.04,{l:pk.l,rx:1.5}],[S,0xc22a20,0,0.6,0.18,0.03,0.09,0.1,{l:pk.l}]);
   var goat=beast({t:1,w:0.36,h:0.44,len:0.9,leg:0.42,lw:0.08});goat.push([S,0xffffff,0,0.86,0.5,0.2,0.4,0.22,{t:1}],[S,0xffffff,0,1.02,0.62,0.18,0.2,0.34,{t:1}],[K,0x6a5c48,-0.06,1.2,0.5,0.05,0.24,0.05,{rx:-0.4}],[K,0x6a5c48,0.06,1.2,0.5,0.05,0.24,0.05,{rx:-0.4}],[K,0xe8e0d0,0,0.88,0.7,0.07,0.16,0.06,{rx:Math.PI}]);
   var cloth=[0xb3263a,0xc7422e,0x9b2a5c,0xe0a32e,0x3f8f8a,0x7a3b87,0x2e6da8],shirt=[0xcfc3a6,0x8a8f98,0x5f6f86,0xe8e2d2,0x9a6a4a,0x6f8a5c],bright=[0xe05a2a,0x2e8fc0,0x3fa060,0xe8b23a,0xb53a6a,0x5a5fb0];
-  return [[man,shirt,20],[woman,cloth,22],[kid,null,10],[trek,bright,18],[doko,shirt.concat(cloth),12],[monk,null,5],[moto,[0xb23a30,0x23272e,0x2e6da8,0xe8e2d2],10],[taxi,[0xf3f1ea,0xf3f1ea,0xe8e2d2],6],[bus,[0x2e8f9a,0x3f8f55,0x3a66b0,0xe0762a],3],[van,[0xe8e2d2,0x3f8f8a,0xf3f1ea],4],[dog,[0xb98a5a,0x3a302a,0xe0d2b8,0x8a6040],7],[cow,[0xe8dcc6,0x6a4a34,0xb9a184,0x2f2a28],4],[hen,[0xb5562a,0xf3ead8,0x7a3a22,0x2a2624],16],[goat,[0xe8dcc6,0x4a3a30,0x9a7a5a],6]]
+  LIFE.parts={};LIFE.parts[LK.moto]=moto;LIFE.parts[LK.taxi]=taxi;LIFE.motoBare=motoBare;
+  return [[man,shirt,20],[woman,cloth,22],[kid,null,10],[trek,bright,18],[doko,shirt.concat(cloth),12],[monk,null,5],[moto,[0xb23a30,0x23272e,0x2e6da8,0xe8e2d2],10],[taxi,[0xf3f1ea,0xf3f1ea,0xe8e2d2],6],[bus,[0x2e8f9a,0x3f8f55,0x3a66b0,0xe0762a],3],[van,[0xe8e2d2,0x3f8f8a,0xf3f1ea],4],[dog,[0xb98a5a,0x3a302a,0xe0d2b8,0x8a6040],7],[cow,[0xe8dcc6,0x6a4a34,0xb9a184,0x2f2a28],4],[hen,[0xb5562a,0xf3ead8,0x7a3a22,0x2a2624],16],[goat,[0xe8dcc6,0x4a3a30,0x9a7a5a],6],[boatParts(true),[0xc23b30,0x2f7fb0,0xe2b13a,0x3f8f55,0xd86a2c],12]]
     .map(function(k){return {geo:lifeGeo(k[0]),tint:k[1],max:k[2]};});
 }
 function lifeStart(){ /* a new place: fresh meshes, nobody in it yet */
@@ -4011,7 +4013,7 @@ function lifeWant(){
   var h=worldClock.hour,busy=h<4.6||h>22.5?0.14:h<6?0.5:h>20?0.55:1,touch=SHADOW>60?1:0.7,q=busy*touch,al=isAlpine(),vl=isValley();
   if(al)return {ped:12*q,wheel:0,dog:0,cow:0,hen:0,goat:0};
   if(vl)return {ped:26*q,wheel:3*q,dog:3,cow:2,hen:10,goat:5};
-  return {ped:58*q,wheel:15*q,dog:5,cow:3,hen:9,goat:2};
+  return {ped:58*q,wheel:15*q,dog:5,cow:3,hen:9,goat:2,boat:h>5&&h<19.3?11*touch:0};
 }
 function pickPed(){var r=Math.random();if(isAlpine())return LK.trekker;if(isValley())return r<0.42?LK.trekker:r<0.68?LK.doko:r<0.8?LK.man:r<0.93?LK.woman:LK.kid;
   return r<0.32?LK.man:r<0.64?LK.woman:r<0.76?LK.kid:r<0.88?LK.trekker:r<0.96?LK.doko:LK.monk;}
@@ -4066,15 +4068,36 @@ function lifeSpawn(first){
   }else if(what==='hen'){var hh=(Math.random()-0.5)*3;for(var i=0;i<3+Math.random()*2;i++){var c=lifeAdd(LK.hen,b,b.x,b.y);if(c){c.x+=(Math.random()-0.5)*2.4+hh;c.y+=(Math.random()-0.5)*2.4;c.hx=c.x;c.hy=c.y;}}}
   else{var z=lifeAdd(LK[what],b,b.x,b.y);if(z&&(what==='cow'||what==='dog')&&Math.random()<0.5)z.wait=10+Math.random()*30;}
 }
+/* ---- the other boats on the lake: each rows to a spot on open water, rests, and rows on ---- */
+function wetLine(x,y,X,Y){for(var i=0;i<=8;i++)if(cityY(lerp(x,X,i/8),lerp(y,Y,i/8))>-0.9)return false;return true;}
+function boatSpawn(first){
+  var W=lifeWant().boat||0,px=state.dx,py=state.s-CITY_S0;if(!W||px>1500||lifeCount(function(t){return t===LK.boat;})>=W)return;
+  var r=first?30+Math.random()*330:230+Math.random()*160,a=Math.random()*6.2832,x=px+Math.sin(a)*r,y=py+Math.cos(a)*r;if(cityY(x,y)>-1.1)return;
+  var k=LIFE.kinds[LK.boat],slot=k.used.indexOf(null);if(slot<0)return;var b={t:LK.boat,slot:slot,g:[0,0,0,3],x:x,y:y,h:Math.random()*6.28,v:0,ph:0,amt:0,wait:Math.random()*8,tx:x,ty:y,off:0};
+  k.used[slot]=b;k.m.setColorAt(slot,_cg.setHex(k.tint[slot%k.tint.length]));k.m.instanceColor.needsUpdate=true;LIFE.list.push(b);
+}
+function boatStep(a,dt,d){
+  if(d>430){lifeDrop(a);return;}
+  if(a.wait>0){a.wait-=dt;a.v*=1-dt*0.4;a.amt=lerp(a.amt,0,Math.min(1,dt*2));if(a.wait<=0)for(var i=0;i<12;i++){var r=40+Math.random()*130,q=Math.random()*6.2832,x=a.x+Math.sin(q)*r,y=a.y+Math.cos(q)*r;if(wetLine(a.x,a.y,x,y)){a.tx=x;a.ty=y;break;}}}
+  else{var ex=a.tx-a.x,ey=a.ty-a.y,l=Math.hypot(ex,ey);if(l<5){a.wait=4+Math.random()*16;}else{a.h=angleLerp(a.h,Math.atan2(ex,ey),Math.min(1,dt*0.7));a.ph+=dt*4.6;a.amt=lerp(a.amt,1,Math.min(1,dt*2));a.v=lerp(a.v,1.9,Math.min(1,dt*0.5));}}
+  var X=a.x+Math.sin(a.h)*a.v*dt,Y=a.y+Math.cos(a.h)*a.v*dt;
+  if(d<5&&d>0.1){X+=(a.x-state.dx)/d*dt*1.5;Y+=(a.y-state.s+CITY_S0)/d*dt*1.5;}
+  if(cityY(X,Y)<-0.7){a.x=X;a.y=Y;}else{a.wait=0.5;a.v=0;}
+}
 /* ---- one step of everybody's day ---- */
 function lifeSim(dt){
+  parkSettle();
+  /* wedged in a crowd: after a moment everyone makes way */
+  var gone=Math.hypot(state.dx-(LIFE.ax||0),state.s-(LIFE.as||0));LIFE.pass=Math.max(0,(LIFE.pass||0)-dt);
+  if(gone>2.5||!input.forward&&!input.left&&!input.right){LIFE.ax=state.dx;LIFE.as=state.s;LIFE.jam=0;}else if((LIFE.jam=(LIFE.jam||0)+dt)>2){LIFE.jam=0;LIFE.pass=3;}
   if(!isCity()||!LIFE.kinds||!LIFE.lights)return;
   var px=state.dx,py=state.s-CITY_S0,i;
   if(Math.hypot(px-LIFE.px,py-LIFE.py)>60)LIFE.fill=1;LIFE.px=px;LIFE.py=py;                     /* you were set down somewhere else */
-  if(LIFE.fill>0){LIFE.fill--;LIFE.list.slice().forEach(lifeDrop);for(i=0;i<260;i++)lifeSpawn(true);}else lifeSpawn(false);
+  if(LIFE.fill>0){LIFE.fill--;LIFE.list.slice().forEach(lifeDrop);for(i=0;i<260;i++)lifeSpawn(true);for(i=0;i<40;i++)boatSpawn(true);}else{lifeSpawn(false);boatSpawn(false);}
   var L=LIFE.list,engine=0,crowd=0;
   for(i=L.length-1;i>=0;i--){
     var a=L[i],dx=a.x-px,dy=a.y-py,d=Math.hypot(dx,dy),w=isWheel(a.t);
+    if(a.t===LK.boat){boatStep(a,dt,d);continue;}
     if(d>(w?215:118)){lifeDrop(a);continue;}
     if(d<40&&!w)crowd+=1-d/40;
     var target=a.max;
@@ -4110,7 +4133,7 @@ function lifeSim(dt){
     a.ph+=a.v*dt*(isPed(a.t)?(a.t===LK.kid?5:3.6):a.t===LK.cow?3:a.t===LK.dog?7:5);a.amt=w?0:lerp(a.amt,clamp(a.v/1.1,0,1),Math.min(1,dt*6));
     if(a.col){ /* solid, but it never holds you up: lean on it for a moment and you get past */
       if(!a.r0)a.r0=[a.col.r,a.col2&&a.col2.r];a.push=d<a.r0[0]+(a.col2?4.2:1.4)&&state.speed<4&&input.forward?(a.push||0)+dt:Math.max(0,(a.push||0)-dt*0.4);if(a.push>0.8)a.ghost=3;a.ghost=Math.max(0,(a.ghost||0)-dt);
-      a.col.r=a.ghost>0?0.01:a.r0[0];if(a.col2)a.col2.r=a.ghost>0?0.01:a.r0[1];
+      a.col.r=a.ghost>0||LIFE.pass>0?0.01:a.r0[0];if(a.col2)a.col2.r=a.ghost>0||LIFE.pass>0?0.01:a.r0[1];
       a.col.s=a.y+CITY_S0;a.col.dx=a.x;if(a.col2){a.col.s+=Math.cos(a.h)*2.4;a.col.dx+=Math.sin(a.h)*2.4;a.col2.s=a.y+CITY_S0-Math.cos(a.h)*2.4;a.col2.dx=a.x-Math.sin(a.h)*2.4;}}
   }
   LIFE.engine=engine;LIFE.crowd=crowd;
@@ -4133,7 +4156,8 @@ function lifeDraw(dt,t){
   LIFE.list.forEach(function(a){
     var k=K[a.t],w=isWheel(a.t),y=cityY(a.x,a.y),st=a.g;
     y+=w?0.1:a.g[3]===0&&isTown()&&!isValley()&&y<70&&Math.abs(a.off)<0.4&&kindAt(a.x,a.y)===1?0.2:0.05;
-    if(w){var f=a.t===LK.bus?3:1.2,y1=cityY(a.x+Math.sin(a.h)*f,a.y+Math.cos(a.h)*f),y0=cityY(a.x-Math.sin(a.h)*f,a.y-Math.cos(a.h)*f);_lo.rotation.set(-Math.atan2(y1-y0,2*f),Math.PI-a.h,0,'YXZ');y=(y0+y1)/2+0.1;}
+    if(a.t===LK.boat){y=LAKE_Y+0.1+Math.sin(t*1.2+a.slot)*0.04;_lo.rotation.set(0,Math.PI-a.h,Math.sin(t*0.8+a.slot*2)*0.03,'YXZ');}
+    else if(w){var f=a.t===LK.bus?3:1.2,y1=cityY(a.x+Math.sin(a.h)*f,a.y+Math.cos(a.h)*f),y0=cityY(a.x-Math.sin(a.h)*f,a.y-Math.cos(a.h)*f);_lo.rotation.set(-Math.atan2(y1-y0,2*f),Math.PI-a.h,0,'YXZ');y=(y0+y1)/2+0.1;}
     else _lo.rotation.set(0,Math.PI-a.h,0,'YXZ');
     _lo.position.set(a.x,y,-(a.y+CITY_S0));_lo.scale.setScalar(a.t===LK.kid?1:0.94+(a.slot%5)*0.03);_lo.updateMatrix();k.m.setMatrixAt(a.slot,_lo.matrix);k.mv.setXY(a.slot,a.ph,a.amt);k.top=Math.max(k.top,a.slot+1);
     if(w&&lit&&n<38){var fw=a.t===LK.bus?4.5:a.t===LK.moto?0.8:2,s=Math.sin(a.h),c=Math.cos(a.h),ww=a.t===LK.moto?0:a.t===LK.bus?0.8:0.5;[-ww,ww].forEach(function(o,j){if(ww||!j)lp.setXYZ(n++,a.x+s*fw+c*o,y+(a.t===LK.bus?1:0.75),-(a.y+c*fw-s*o+CITY_S0));});}
@@ -4178,6 +4202,129 @@ function smokeFrame(t){
   if(!c.length)return;u.at=[x,y];var P=s.geometry.attributes.position;for(i=0;i<u.n;i++)for(var j=0;j<u.m;j++){var e=c[i];if(e)P.setXYZ(i*u.m+j,e.x,e.top+0.3,-(e.y+CITY_S0));else P.setXYZ(i*u.m+j,0,-999,0);}P.needsUpdate=true;
 }
 
+/* ================= THINGS YOU CAN TAKE =================
+   Rowing boats, a car and motorbikes. PARK holds plain records {id,kind,x,y,h};
+   state.veh is the one you are in, or null. E gets in and out of all of them.
+   A car and a motorbike stay on real roads; hill paths are for the horse. */
+var PARK=[],parkMeshes=[];
+var VEH={boat:{r:0.6,take:'Row the boat (E)',leave:'Step ashore (E)',icon:'🚣',colour:'#2f7fb0'},
+  car:{r:1.25,max:17,take:'Drive (E)',leave:'Get out (E)',icon:'🚗',colour:'#b23a30'},moto:{r:0.6,max:19,take:'Ride the motorbike (E)',leave:'Get off (E)',icon:'🏍️',colour:'#23272e'}};
+function hullGeo(){
+  var g=new THREE.BoxGeometry(1.35,0.5,5,2,1,8),p=g.attributes.position,i;
+  for(i=0;i<p.count;i++){var z=p.getZ(i)/2.5,t=1-Math.pow(Math.abs(z),2.6)*0.86;p.setX(i,p.getX(i)*t*(p.getY(i)<0?0.7:1));p.setY(i,p.getY(i)+z*z*0.38);}
+  g.computeVertexNormals();return g;
+}
+function boatParts(people){ /* bow towards +z; the oars swing with the stroke */
+  var B=new THREE.BoxGeometry(1,1,1),C=new THREE.CylinderGeometry(0.5,0.5,1,7),S=new THREE.SphereGeometry(0.5,9,7),H=hullGeo(),q=[[H,0xffffff,0,0.1,0,1.05,1.05,1.05,{t:1}],[H,0x9a7448,0,0.24,0,0.9,0.72,0.93],[B,0xf3ead8,0,0.33,0,1.44,0.05,3.4]];
+  [-1.15,0,1.15].forEach(function(z){q.push([B,0xb08a58,0,0.42,z,1.12,0.07,0.36]);});
+  [-1,1].forEach(function(s){var o={l:[0.62,0.2,0.62],rz:s*1.12};q.push([C,0xc9a468,s*1.35,0.46,0.2,0.07,2.7,0.07,o],[B,0xd8b478,s*2.45,-0.04,0.2,0.3,0.7,0.05,o]);});
+  if(people){[[0,-0.05,0x5f6f86,0xb8864a],[-0.28,1.2,0xe8731e,0x17120e],[0.28,-1.2,0xe8731e,0x17120e]].forEach(function(e,i){
+    q.push([S,e[2],e[0],0.86,e[1],0.52,0.78,0.42],[S,0xb07a52,e[0],1.42,e[1]+0.02,0.36,0.4,0.36],[S,e[3],e[0],1.5,e[1]-0.03,0.39,0.34,0.39]);if(!i)q.push([C,0xd8c49a,e[0],1.63,e[1],0.62,0.04,0.62]);});}
+  return q;
+}
+function carParts(moto){ /* the same shapes as the traffic, but the motorbike has an empty seat */
+  var q=LIFE.parts[moto?LK.moto:LK.taxi];return moto?q.slice(0,LIFE.motoBare):q.slice(0,-1);
+}
+function vehMesh(kind,colour){
+  var g=lifeGeo(kind==='boat'?boatParts(false):carParts(kind==='moto')),c=g.attributes.color,t=g.attributes.tint,k=_cg.setHex(colour);
+  for(var i=0;i<c.count;i++)if(t.getX(i))c.setXYZ(i,c.getX(i)*k.r,c.getY(i)*k.g,c.getZ(i)*k.b);
+  g.setAttribute('mv',new THREE.BufferAttribute(new Float32Array(c.count*2),2));
+  var m=new THREE.Mesh(g,LIFE.mat);m.castShadow=m.receiveShadow=true;m.frustumCulled=false;return m;
+}
+function shoreNear(x,y){ /* the nearest bit of open water, and which way is out */
+  for(var k=1;k<1600;k++){var a=k*2.4,d=Math.sqrt(k)*4,X=x+Math.cos(a)*d,Y=y+Math.sin(a)*d;if(cityY(X,Y)>-0.6)continue;
+    var h=0,best=0;for(var i=0;i<16;i++){var q=i*Math.PI/8,v=cityY(X+Math.sin(q)*14,Y+Math.cos(q)*14);if(v<best){best=v;h=q;}}
+    return [X,Y,h];}
+  return null;
+}
+function roadside(x,y){ /* a place to park beside a real road */
+  for(var k=0;k<900;k++){var a=k*2.4,d=Math.sqrt(k)*3,X=x+Math.cos(a)*d,Y=y+Math.sin(a)*d,n=nearestStreet(X,Y);if(n.g[3]>1||n.d<n.g[2]+1.2||n.d>n.g[2]+3.4||!cityFree(X,Y,1.6)||CITY.taken.some(function(t){return Math.hypot(t[0]-X,t[1]-CITY_S0-Y)<t[2]+2;}))continue;
+    var A=CITY.nodes[n.g[0]],B=CITY.nodes[n.g[1]];return [X,Y,Math.atan2(B.x-A.x,B.y-A.y)];}
+  return null;
+}
+function buildPark(){
+  PARK=[];parkMeshes=[];if(!isTown()||isValley()||isAlpine())return;
+  LIFE.kinds=LIFE.kinds||lifeKinds();LIFE.mat=LIFE.mat||lifeMat();
+  function put(kind,q,colour){if(!q)return;var v={id:kind+PARK.length,kind:kind,x:q[0],y:q[1],h:q[2],col:{s:q[1]+CITY_S0,dx:q[0],r:kind==='boat'?0.01:kind==='car'?1.2:0.5}};PARK.push(v);if(kind!=='boat')colliders.push(v.col);CITY.taken.push([v.x,v.y+CITY_S0,2]);
+    var m=vehMesh(kind,colour);world.add(m);parkMeshes.push(m);}
+  [[-190,-165,0xc23b30],[-196,-150,0x2f7fb0],[-150,430,0xe2b13a],[-1700,1960,0x3f8f55],[-3000,2560,0xd86a2c],[1010,-1130,0x2f7fb0]].forEach(function(q){var s=shoreNear(q[0],q[1]);if(s){s[0]+=PARK.length===1?3:0;put('boat',s,q[2]);jetty(s);}});
+  [['car',-36,170,0xb23a30],['moto',10,430,0x23272e],['moto',360,-420,0xb23a30],['car',1010,265,0x2e6da8],['moto',1790,400,0x2e6da8],['moto',-1650,2030,0x3f8f55]].forEach(function(q){put(q[0],roadside(q[1],q[2]),q[3]);});
+}
+function parkSettle(){ /* houses arrive with the map pieces, so a parked car makes sure of its place once they are here */
+  PARK.forEach(function(v){
+    if(v.set||v.kind==='boat'||state.veh===v||Math.hypot(v.x-state.dx,v.y-state.s+CITY_S0)>110)return;v.set=true;if(cityFree(v.x,v.y,1.5))return;
+    var q=roadside(v.x,v.y);if(q){v.x=q[0];v.y=q[1];v.h=q[2];v.col.dx=v.x;v.col.s=v.y+CITY_S0;}
+  });
+}
+function jetty(s){ /* a few planks from the shore */
+  var B=new THREE.BoxGeometry(1,1,1),q=[],i;for(i=0;i<9;i++)q.push([B,i%2?0x9a7448:0x8a6640,0,0.42,-i*0.62,1.7,0.09,0.56]);for(i=0;i<3;i++)[-0.8,0.8].forEach(function(x){q.push([B,0x6b4a2c,x,-0.4,-i*2.3,0.14,2.1,0.14]);});
+  var m=new THREE.Mesh(partGeo(q),TM.bits),x=s[0]-Math.sin(s[2])*0.4+Math.cos(s[2])*1.9,y=s[1]-Math.cos(s[2])*0.4-Math.sin(s[2])*1.9;m.position.set(x,0,-(y+CITY_S0));m.rotation.y=Math.PI-s[2];m.receiveShadow=true;world.add(m);
+}
+function nearVeh(){var b=null,bd=9;PARK.forEach(function(v){var d=Math.hypot(v.x-state.dx,v.y-state.s+CITY_S0);if(d<(v.kind==='boat'?5.2:3.4)&&d<bd){bd=d;b=v;}});return b;}
+function landing(){ /* dry ground to step out on */
+  for(var d=1.6;d<11;d+=0.8)for(var i=0;i<16;i++){var a=state.rel+Math.PI/2+i*Math.PI/8*(i%2?1:-1),x=state.dx+Math.sin(a)*d,y=state.s-CITY_S0+Math.cos(a)*d;if(cityY(x,y)>0.34&&cityFree(x,y,0.5)&&spotFree(y+CITY_S0,x))return [x,y];}
+  return null;
+}
+function takeVeh(v){
+  if(!v)return;state.veh=v;state.dx=v.x;state.s=v.y+CITY_S0;state.rel=v.h;state.speed=0;state.gallop=false;state.stroke=0;v.col.r=0.01;emitSim('take',{kind:v.kind});setMountUI();
+}
+function leaveVeh(){
+  var v=state.veh,q=null;if(!v)return;
+  if(v.kind==='boat'){q=landing();if(!q){emitSim('note',{text:'Row up to the shore first'});return;}}
+  else{if(Math.abs(state.speed)>4){emitSim('note',{text:'Slow down first'});return;}q=[[-1,0],[1,0],[0,-1]].map(function(o){return [state.dx+Math.cos(state.rel)*o[0]*2+Math.sin(state.rel)*o[1]*3.2,state.s-CITY_S0-Math.sin(state.rel)*o[0]*2+Math.cos(state.rel)*o[1]*3.2];}).filter(function(p){return cityFree(p[0],p[1],0.5);})[0]||landing();if(!q)return;}
+  v.col.r=v.kind==='boat'?0.01:v.kind==='car'?1.2:0.5;state.veh=null;state.speed=0;state.dx=q[0];state.s=q[1]+CITY_S0;emitSim('leave',{kind:v.kind});setMountUI();
+}
+function vehSim(dt){ /* simulation only: where the boat, car or motorbike goes */
+  var v=state.veh,K=VEH[v.kind],turn=(input.right?1:0)-(input.left?1:0),s0=state.s,x0=state.dx,fast=state.gallop||input.gallopKey,sp=state.speed;
+  if(v.kind==='boat'){
+    state.rel+=turn*dt*0.85;var push=0;
+    if(input.forward||input.rein){var was=Math.floor(state.stroke);state.stroke+=dt/(fast?0.95:1.3);if(Math.floor(state.stroke)>was)emitSim('oar',{});push=Math.max(0,Math.sin(state.stroke*6.2832))*(fast?8.6:5.6)*(input.rein?-0.5:1);}
+    sp+=(push-sp*0.5)*dt;
+  }else{
+    var n=roadAt(state.dx,state.s-CITY_S0),off=n[0],lim=off>3?3:n[1]===1?11:99;
+    if(off>3&&Math.abs(sp)>1){state.offT=(state.offT||0)+dt;if(state.offT>0.6&&!(state.offSaid>0)){state.offSaid=9;emitSim('note',{text:'Roads only. Take the horse for paths and fields'});}}else state.offT=0;state.offSaid=Math.max(0,(state.offSaid||0)-dt);
+    var want=input.rein?(sp>0.6?-9:-3.4):input.forward?Math.min(lim,K.max*(fast?1:0.66)):0;
+    sp+=clamp(want-sp,-dt*(input.rein?11:sp>lim?16:3.4),dt*(v.kind==='car'?4.4:5.6));
+    state.rel+=turn*dt*clamp(sp/5,-1,1)*(v.kind==='car'?1.35:1.6)/(1+Math.abs(sp)*0.035);
+  }
+  if(state.rel>Math.PI)state.rel-=Math.PI*2;else if(state.rel<-Math.PI)state.rel+=Math.PI*2;
+  state.speed=sp;state.s+=sp*Math.cos(state.rel)*dt;state.dx+=sp*Math.sin(state.rel)*dt;
+  if(v.kind==='boat'){
+    var f=sp<0?-2:2.3,bx=state.dx+Math.sin(state.rel)*f,by=state.s-CITY_S0+Math.cos(state.rel)*f;
+    if(cityY(bx,by)>-0.22||cityY(state.dx,state.s-CITY_S0)>-0.3){state.s=s0;state.dx=x0;if(Math.abs(sp)>1.2)emitSim('scrape',{});state.speed=Math.abs(sp)>0.6?-sp*0.25:0;}
+    if(!state.barahi&&Math.hypot(state.dx+388,state.s-CITY_S0+225)<48){state.barahi=true;emitSim('barahi',{});}
+  }else{
+    cityMove(s0,x0);pushOut(v.kind==='car'?1.2:0.55);
+    if(roadAt(state.dx,state.s-CITY_S0)[0]>7){state.s=s0;state.dx=x0;state.speed*=0.3;if(!(state.offSaid>0)){state.offSaid=9;emitSim('note',{text:'Roads only. Take the horse for paths and fields'});}}
+  }
+  v.x=state.dx;v.y=state.s-CITY_S0;v.h=state.rel;v.col.s=state.s;v.col.dx=state.dx;
+  state.stamina=clamp(state.stamina+5*dt,0,100);
+}
+function roadAt(x,y){ /* [how far past the edge of the nearest road for wheels, its kind] */
+  var b=[99,0];for(var ci=-1;ci<2;ci++)for(var cj=-1;cj<2;cj++){var l=CITY.segGrid[(Math.floor(x/60)+ci)*4096+Math.floor(y/60)+cj];if(l)for(var i=0;i<l.length;i++){var g=l[i];if(g[3]>1)continue;var A=CITY.nodes[g[0]],B=CITY.nodes[g[1]],ex=B.x-A.x,ey=B.y-A.y,t=clamp(((x-A.x)*ex+(y-A.y)*ey)/(ex*ex+ey*ey||1),0,1),d=Math.hypot(x-A.x-ex*t,y-A.y-ey*t)-g[2];if(d<b[0])b=[d,g[3]];}}
+  return b;
+}
+function pushOut(own){
+  colliderLists().forEach(function(l){for(var i=0;i<l.length;i++){var c=l[i],ds=state.s-c.s,dx=state.dx-c.dx;if(c.r<0.1||Math.abs(ds)>9||Math.abs(dx)>9)continue;var r=c.r+own,d=Math.hypot(ds,dx);if(d<r&&d>0.01){state.s=c.s+ds/d*r;state.dx=c.dx+dx/d*r;state.speed*=0.8;}}});
+}
+/* ---- drawing them, and you in them ---- */
+function parkDraw(dt,t){
+  if(!parkMeshes.length)return;
+  PARK.forEach(function(v,i){
+    var m=parkMeshes[i],me=state.veh===v,d=Math.hypot(v.x-state.dx,v.y-state.s+CITY_S0);m.visible=d<260;if(!m.visible)return;var y,rx=0,rz=0;
+    if(v.kind==='boat'){y=LAKE_Y+0.1+Math.sin(t*1.3+i)*0.035;rz=Math.sin(t*0.9+i*2)*0.03;rx=me?-Math.max(0,Math.sin((state.stroke||0)*6.2832))*0.03:0;}
+    else{var f=v.kind==='car'?1.25:0.7,a=cityY(v.x+Math.sin(v.h)*f,v.y+Math.cos(v.h)*f),b=cityY(v.x-Math.sin(v.h)*f,v.y-Math.cos(v.h)*f);y=(a+b)/2+0.08;rx=-Math.atan2(a-b,2*f);m.userData.lean=lerp(m.userData.lean||0,me&&v.kind==='moto'?((input.right?1:0)-(input.left?1:0))*clamp(state.speed/12,0,1)*0.42:0,Math.min(1,dt*6));rz=v.kind==='moto'?(me?m.userData.lean:-0.16):0;}
+    m.position.set(v.x,y,-(v.y+CITY_S0));m.rotation.set(rx,Math.PI-v.h,rz,'YXZ');
+    var mv=m.geometry.attributes.mv;if(v.kind==='boat'){var ph=me?(state.stroke||0)*6.2832+1.2:0.4,amp=me?1:0;if(mv.array[0]!==ph||mv.array[1]!==amp){for(var k=0;k<mv.count;k++){mv.array[k*2]=ph;mv.array[k*2+1]=amp;}mv.needsUpdate=true;}}
+    if(me){ /* sit the rider in it */
+      walkerG.visible=v.kind!=='car';var up=v.kind==='boat'?-0.42:-0.06,back=v.kind==='boat'?0.05:0.22;
+      walkerG.position.set(v.x-Math.sin(v.h)*back,y+up,-(v.y-Math.cos(v.h)*back+CITY_S0));walkerG.rotation.set(-rx,-v.h,-rz,'YXZ');
+      var pull=v.kind==='boat'?Math.sin((state.stroke||0)*6.2832+1.2)*0.45:0;
+      walkerLegL.rotation.x=walkerLegR.rotation.x=v.kind==='boat'?1.45:1.15;walkerArmL.rotation.x=walkerArmR.rotation.x=v.kind==='boat'?1.15+pull:1.05;if(v.kind==='boat')walkerG.rotation.x-=pull*0.25;
+    }
+  });
+  if(!state.veh&&walkerG.rotation.x){walkerG.rotation.x=walkerG.rotation.z=0;}
+}
 /* ================= SOUND =================
    Everything you hear is made here by the browser: no recordings, nothing to
    download. SOUND_MIX says how loud each thing is; change a number to change
@@ -4243,6 +4390,7 @@ function buildSounds(){
   var vb=makeBuf(6,0.8,function(d,n,sr){for(var v=0;v<9;v++){var f=110+v*23+(v%3)*60,a=0,ph=Math.random()*9,sp=2.2+Math.random()*2.4,k=Math.round(sp*6)/6*6.2832,e=0;for(var i=0;i<n;i++){var t=i/sr,g=Math.max(0,Math.sin(k*t+ph))*Math.max(0,Math.sin(6.2832*t/6*(1+v%4)+v));e+=((Math.random()*2-1)-e)*0.12;d[i]+=(Math.sin(6.2832*Math.round(f*6)/6*t+Math.sin(k*t)*1.4)*0.6+Math.sin(6.2832*Math.round(f*2.02*6)/6*t)*0.35+e)*g;}}});
   N.crowd=gainNode(0);loopInto(vb,filterNode('bandpass',620,0.7,N.crowd));
   S.horn=makeBuf(0.42,0.7,function(d,n,sr){for(var i=0;i<n;i++){var t=i/sr;d[i]=(Math.sign(Math.sin(6.283*415*t))*0.5+Math.sign(Math.sin(6.283*523*t))*0.4)*Math.min(1,t*90)*Math.min(1,(0.42-t)*30)*(t>0.13&&t<0.19?0:1);}});
+  S.splash=makeBuf(0.6,0.8,function(d,n,sr){var a=0;for(var i=0;i<n;i++){var t=i/sr;a+=((Math.random()*2-1)-a)*(0.35-0.3*t/0.6);d[i]=a*Math.min(1,t*30)*Math.exp(-t*6);}});
   S.bark=makeBuf(0.2,0.9,function(d,n,sr){var a=0;for(var i=0;i<n;i++){var t=i/sr,f=430+260*Math.sin(Math.min(1,t*9)*3.14);a+=((Math.random()*2-1)-a)*0.4;d[i]=(Math.sin(6.283*f*t)*0.7+Math.sin(6.283*f*2.1*t)*0.4+a*0.7)*Math.sin(Math.min(1,t/0.17)*3.14);}});
   S.moo=makeBuf(1.7,0.9,function(d,n,sr){var p=0;for(var i=0;i<n;i++){var t=i/sr,k=t/1.7,f=118+34*Math.sin(k*3.14);p+=6.283*f/sr;d[i]=(Math.sin(p)+Math.sin(p*2)*0.6+Math.sin(p*3)*0.45+Math.sin(p*5)*0.16)*Math.pow(Math.sin(k*3.14),0.7);}});
   S.cluck=makeBuf(0.14,0.9,function(d,n,sr){for(var i=0;i<n;i++){var t=i/sr,f=760-1500*t;d[i]=(Math.sin(6.283*f*t)+Math.sin(12.566*f*t)*0.5)*Math.sin(Math.min(1,t/0.12)*3.14);}});
@@ -4327,11 +4475,11 @@ function soundFrame(dt,t){
     else if(high||valley){snd.nextBell=(valley?5:2.5)+Math.random()*7;var side=Math.random()*1.6-0.8,r=0.85+Math.random()*0.3;playBuf(snd.yak,SOUND_MIX.bell*(0.5+Math.random()*0.5),r,side,0.6);if(Math.random()<0.6)playBuf(snd.yak,SOUND_MIX.bell*0.45,r,side,0.6,0.32+Math.random()*0.2);}
     else snd.nextBell=8;}
   /* the street */
-  var en=LIFE.engine||0;to(N.engine,isCity()&&en>0?SOUND_MIX.engine*en*en:0,0.25);if(LIFE.eng&&en>0){var eh=hearFrom(LIFE.eng.x,LIFE.eng.y,90);setPan(snd.engPan,eh.pan);snd.eng.playbackRate.setTargetAtTime((LIFE.eng.t===LK.moto?1.15:0.75)+LIFE.eng.v*0.075,now,0.2);}
+  var en=LIFE.engine||0,mine=state.veh&&state.veh.kind!=='boat';if(mine){en=1;LIFE.eng={x:state.dx,y:state.s-CITY_S0,t:state.veh.kind==='moto'?LK.moto:LK.taxi,v:Math.abs(state.speed)};}to(N.engine,isCity()&&en>0?SOUND_MIX.engine*en*en:0,0.25);if(LIFE.eng&&en>0){var eh=hearFrom(LIFE.eng.x,LIFE.eng.y,90);setPan(snd.engPan,eh.pan);snd.eng.playbackRate.setTargetAtTime((LIFE.eng.t===LK.moto?1.15:0.75)+LIFE.eng.v*0.075,now,0.2);}
   to(N.crowd,isCity()&&town?SOUND_MIX.crowd*clamp((LIFE.crowd||0)/9,0,1):0,0.8);
   snd.nextBeast=(snd.nextBeast||5)-step;if(snd.nextBeast<0&&isCity()){snd.nextBeast=3+Math.random()*7;
     if(h>4.6&&h<6.6&&Math.random()<0.5&&!high)playBuf(snd.crow,SOUND_MIX.animals*0.22,0.92+Math.random()*0.16,Math.random()*1.6-0.8,0.75);
-    else{var an=LIFE.list.filter(function(a){return a.t>=LK.dog;}),ac=an[Math.floor(Math.random()*an.length)];if(ac){var ah=hearFrom(ac.x,ac.y,ac.t===LK.hen?25:80),av=SOUND_MIX.animals*ah.near*ah.near;if(av>0.004){
+    else{var an=LIFE.list.filter(function(a){return a.t>=LK.dog&&a.t<=LK.goat;}),ac=an[Math.floor(Math.random()*an.length)];if(ac){var ah=hearFrom(ac.x,ac.y,ac.t===LK.hen?25:80),av=SOUND_MIX.animals*ah.near*ah.near;if(av>0.004){
       if(ac.t===LK.dog)for(var bi=0;bi<2+Math.random()*2;bi++)playBuf(snd.bark,av*0.7,0.9+ac.slot*0.05,ah.pan,0.2,bi*0.28);else if(ac.t===LK.cow)playBuf(snd.moo,av*0.8,0.95+Math.random()*0.1,ah.pan,0.2);else if(ac.t===LK.hen)for(bi=0;bi<4;bi++)playBuf(snd.cluck,av*0.6,0.9+Math.random()*0.3,ah.pan,0,bi*0.17+Math.random()*0.05);else playBuf(snd.moo,av*0.5,2.6+Math.random()*0.3,ah.pan,0.2);}}}}
   /* music far away: from the lakeside street in town, lone flute in the hills. Your own songs come first. */
   var own=typeof musicAudio!=='undefined'&&!musicAudio.paused,m=town?hearFrom(MUSIC_AT[0],MUSIC_AT[1],1300):{near:high?0.45:valley?0.35:0.6,pan:high?0.3:0};
@@ -4417,14 +4565,14 @@ function resetPlayerRecord(pl){
   pl.jumpY=0;pl.jumpV=0;pl.grounded=true;pl.flyH=0;pl.flyV=0;
   pl.stamina=100;pl.hearts=3;pl.flags=0;pl.time=0;
   pl.checkpoint=0;pl.invuln=0;pl.slowTimer=0;pl.gallop=false;pl.exhausted=false;pl.mounted=true;
-  pl.horseSpot={s:9,dx:1.8,rel:0};pl.hopT=0;pl.wantOff=false;pl.mission=newMission();
+  pl.horseSpot={s:9,dx:1.8,rel:0};pl.hopT=0;pl.wantOff=false;pl.mission=newMission();pl.veh=null;pl.barahi=false;
   return pl;
 }
 function snapshotPlayer(pl){
   return {id:pl.id,ride:pl.ride,s:+pl.s.toFixed(2),dx:+pl.dx.toFixed(2),
     rel:+pl.rel.toFixed(3),speed:+pl.speed.toFixed(2),
     checkpoint:pl.checkpoint,flags:pl.flags,mounted:pl.mounted,mission:pl.mission.on,
-    horse:pl.mounted?null:{s:+pl.horseSpot.s.toFixed(2),dx:+pl.horseSpot.dx.toFixed(2),rel:+pl.horseSpot.rel.toFixed(3)}};
+    veh:pl.veh?pl.veh.id:null,horse:pl.mounted?null:{s:+pl.horseSpot.s.toFixed(2),dx:+pl.horseSpot.dx.toFixed(2),rel:+pl.horseSpot.rel.toFixed(3)}};
 }
 var players=[createPlayer('you','You')];
 var simEvents=[];
@@ -4473,7 +4621,9 @@ var HOP=0.45;
 function horseGap(){return Math.hypot(state.s-state.horseSpot.s,state.dx-state.horseSpot.dx);}
 function eAction(){
   if(!isSunset()||state.mode!=='playing'||state.hopT>0||state.mission.offer)return '';
+  if(state.veh)return 'leave';
   if(state.mounted)return 'off';
+  var nv=isCity()&&nearVeh();if(nv&&(horseGap()>=3.1||Math.hypot(nv.x-state.dx,nv.y-state.s+CITY_S0)<horseGap()))return 'take';
   if(nearMomo())return 'momo';
   return horseGap()<3.1?'on':'';
 }
@@ -4481,14 +4631,16 @@ function doE(){
   var a=eAction();
   if(a==='off'){state.wantOff=true;state.gallop=false;}   /* the horse is reined in first, then you hop off */
   else if(a==='momo')eatMomo();
+  else if(a==='take')takeVeh(nearVeh());
+  else if(a==='leave')leaveVeh();
   else if(a==='on')mountHorse();
-  else if(isSunset()&&state.mode==='playing'&&!state.mounted&&state.hopT<=0)showToast('Walk up to your horse to ride');
+  else if(isSunset()&&state.mode==='playing'&&!state.mounted&&state.hopT<=0)showToast('Walk up to your horse, a boat or a vehicle');
 }
 function setMountUI(){
-  var foot=isSunset()&&!state.mounted;
-  $('gallopCap').textContent=foot?'Run':rideCfg().fastCap;
-  $('reinCap').textContent=foot?'Back':rideCfg().slowCap;
-  $('staminaLbl').textContent=foot?'Walking':rideCfg().stamLbl;
+  var foot=isSunset()&&!state.mounted,vk=state.veh&&state.veh.kind;
+  $('btnJump').style.visibility=vk?'hidden':'';$('gallopCap').textContent=vk==='boat'?'Harder':vk?'Fast':foot?'Run':rideCfg().fastCap;
+  $('reinCap').textContent=vk&&vk!=='boat'?'Brake':foot?'Back':rideCfg().slowCap;
+  $('staminaLbl').textContent=vk==='boat'?'Rowing':vk?'Driving':foot?'Walking':rideCfg().stamLbl;
 }
 /* stop at the Red Kettle, get off, walk to the terrace and press E */
 function nearMomo(){
@@ -4843,7 +4995,7 @@ function drawWorld(){
   var px=WX(ll.lng),py=WY(ll.lat),r=isCity()?state.rel:0;x.save();x.translate(px,py);x.fillStyle='rgba(232,80,46,.25)';x.beginPath();x.arc(0,0,24,0,7);x.fill();x.rotate(r);x.beginPath();x.moveTo(0,-17);x.lineTo(12,13);x.lineTo(0,6);x.lineTo(-12,13);x.closePath();x.fillStyle='#e8502e';x.strokeStyle='#fff';x.lineWidth=3;x.fill();x.stroke();x.restore();
 }
 function placeLL(s,dx){return isCity()?[ZONE.lng+dx/98100,ZONE.lat+(s-CITY_S0)/110830]:[playerLatLng().lng,playerLatLng().lat];}
-function worldIcons(){var o=[];if(!state.mounted&&horseGap()>6){var q=placeLL(state.horseSpot.s,state.horseSpot.dx);o.push(['🐎',q[0],q[1],'#7a4a22']);}return o;}
+function worldIcons(){var o=[];if(!state.mounted&&horseGap()>6){var q=placeLL(state.horseSpot.s,state.horseSpot.dx);o.push(['🐎',q[0],q[1],'#7a4a22']);}PARK.forEach(function(v){if(v===state.veh)return;var q=placeLL(v.y+CITY_S0,v.x);o.push([VEH[v.kind].icon,q[0],q[1],VEH[v.kind].colour]);});return o;}
 function inOpen(l,a){var c=false;NP.open.forEach(function(r){for(var i=0,j=r.length-2;i<r.length;j=i,i+=2){var xi=NP.box[0]+r[i]/1e4,yi=NP.box[2]+r[i+1]/1e4,xj=NP.box[0]+r[j]/1e4,yj=NP.box[2]+r[j+1]/1e4;if((yi>a)!==(yj>a)&&l<(xj-xi)*(a-yi)/(yj-yi)+xi)c=!c;}});return c;}
 (function(){
   var cv=$('worldMap'),pt=wm.ptr,note=null;
@@ -4919,6 +5071,7 @@ function stumble(obs){
   emitSim('stumble',{obsType:obs.type,hearts:state.hearts,s:state.s,dx:state.dx});
 }
 function doJump(){
+  if(state.veh)return;
   if(state.mode!=='playing'||!state.grounded||!rideCfg().canJump||state.mission.offer)return;
   state.grounded=false;state.jumpV=!state.mounted?5.2:(state.ride==='horse'?8.6:7.6);
   emitSim('jump',{s:state.s,dx:state.dx});
@@ -5277,6 +5430,7 @@ function updatePlaying(dt,t){
   missionSim(dt);if(state.mission.offer)return;
   var rideIn=state.rideIn>0&&!(input.forward||input.left||input.right||input.rein);
   if(rideIn)state.rideIn-=dt;else state.rideIn=0;
+  if(state.veh){vehSim(dt);btnGallop.classList.toggle('on',!!(state.gallop||input.gallopKey));return;}
   if(state.hopT>0){state.hopT-=dt;state.speed=0;return;}      /* mid-hop: getting on or off */
   if(state.wantOff&&state.grounded&&state.speed<1.2){dismountHorse();return;}
   var turn=(input.right?1:0)-(input.left?1:0);
@@ -5476,6 +5630,12 @@ function handleSimEvents(){
     }else if(e.type==='leaveTown'){simEvents.length=0;nextStretch();return;
     }else if(e.type==='dismount'){
       showToast('Your horse will wait here');thump(0.25);
+    }else if(e.type==='note'){showToast(e.text);
+    }else if(e.type==='take'){showToast(e.kind==='boat'?'Hold forward to row. Tal Barahi is the island with the temple':e.kind==='car'?'Forward to drive, Shift to go faster':'Hold on! Shift to go faster');if(e.kind==='boat'){if(snd)playBuf(snd.splash,0.25,0.8);}else{tone(70,0.5,'sawtooth',0.08,110);}
+    }else if(e.type==='leave'){showToast(e.kind==='boat'?'The boat waits here for you':'It stays where you leave it');thump(0.25);
+    }else if(e.type==='oar'){if(snd)playBuf(snd.splash,0.2+Math.random()*0.08,0.9+Math.random()*0.25,Math.random()*0.3-0.15);var ox=state.dx,oz=-state.s;[-1,1].forEach(function(k){spawnParticles(ox+Math.cos(state.rel)*k*2.2,LAKE_Y+0.1,oz+Math.sin(state.rel)*k*2.2,3,0xdff0f8,0.7,1.3,0.45,5);});
+    }else if(e.type==='scrape'){thump(0.3);
+    }else if(e.type==='barahi'){showBanner('Tal Barahi','ताल बाराही · the temple on the lake');if(snd)playBuf(snd.temple,0.5,1,0,0.4);
     }else if(e.type==='say'){var ln=LIFE.say&&LIFE.say.line,bb=$('bubble');if(ln){bb.firstElementChild.textContent=ln[0];bb.lastElementChild.textContent=ln[1];}
     }else if(e.type==='hi'){tone(523.25,0.3,'sine',0.07);tone(659.25,0.4,'sine',0.06,null,0.1);
     }else if(e.type==='honk'){var hk=hearFrom(e.x,e.y,120);if(snd)playBuf(snd.horn,0.16+hk.near*0.3,e.big?0.62:1+Math.random()*0.15,hk.pan);
@@ -5501,7 +5661,7 @@ function updateHUD(dt){
   if(hudTimer>0)return;
   hudTimer=0.12;
   var ea=eAction(),nv=nearVillager(),slow=state.speed<4;
-  var lbl={off:slow&&(isCity()?state.time>5:state.s>14)?'Get off (E)':'',momo:'Eat momos (E)',on:'Ride (E)'}[ea]||'';
+  var lbl={off:slow&&(isCity()?state.time>5:state.s>14)?'Get off (E)':'',momo:'Eat momos (E)',on:'Ride (E)',take:ea==='take'&&nearVeh()?VEH[nearVeh().kind].take:'',leave:ea==='leave'?(state.veh.kind==='boat'?(landing()?VEH.boat.leave:''):slow?VEH[state.veh.kind].leave:''):''}[ea]||'';
   if(lbl)$('mountBtn').textContent=lbl;
   $('mountBtn').classList.toggle('hidden',!lbl);
   $('momoBtn').textContent='Namaste 🙏 (N)';$('momoBtn').classList.toggle('hidden',!nv);$('momoBtn').style.marginBottom=lbl?'64px':'';
@@ -5730,7 +5890,7 @@ function updateCamera(dt,t){
 }
 function updateAmbient(dt,t){
   var ps=state.s;
-  uTime.value=t;if(isTown())updateCity(dt,t);lifeDraw(dt,t);skyMat.uniforms.uT.value=t;
+  uTime.value=t;if(isTown())updateCity(dt,t);lifeDraw(dt,t);parkDraw(dt,t);skyMat.uniforms.uT.value=t;
   soundFrame(dt,t);
   flutterFlags.forEach(function(f){
     if(!f.local&&Math.abs(f.s-ps)>300)return;

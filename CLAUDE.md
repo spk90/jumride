@@ -61,7 +61,7 @@ A momo seller sends you to a grandfather who never reached base camp. He gives y
 
 Step 13 also holds: waterfalls, big hills, stone steps, wooden and stone homestays, trekkers, tourists and locals walking both ways, chickens; homestays as save points (rest, eat dal bhat, the game saves, you wake to a new view); snow that starts to fall near the top; danger from Himalayan black bears and snow leopards (tigers do not live up there).
 
-## What exists today (version 14)
+## What exists today (version 15)
 
 - Step 1, done: Pokhara is 6.4 by 6.4 km at true size, with 25,688 houses and 316 km of roads and paths: the whole of Fewa Lake, Damside, the Peace Pagoda, Khapaudi, Pame and Sarangkot. It is cut into 64 map files and loaded near the player only.
 - Step 2, done: the full 86 km line. In Pokhara the trail follows Lakeside road, Hallan Chowk and the road to Zero Kilometer. Then three real stretches on the way: Nayapul to Birethanti, the Jhinu bridge to Chhomrong, and the Sanctuary up to ABC. A travel card covers the gaps.
@@ -70,6 +70,7 @@ Step 13 also holds: waterfalls, big hills, stone steps, wooden and stone homesta
 - Step 5, done: the 30 minute day, and the first minute. A new game begins on the hill path under the Peace Pagoda (`ZONES.lakeside.open`), in the dark. `OPENING` and `openingSim` run the clock fast until sunrise, `openingCamera` comes down behind the rider. Any key or tap skips it. The mission is offered after 60 seconds of riding.
 - Step 6, done: `blacktop` lays the main road (two one-way halves each keep to their side) with kerbs and footpaths; smaller streets have patched tar; `shopSide` opens shops on houses beside those streets; `streetBits` are pots, tables and crates; some houses are old brick with tiled roofs (`old` in `housePart`). `HOLY` and `holyPlaces` put tiered temples (`newariGeo`) and monasteries (`gumbaGeo`) near their real spots. `state.guide` shows the glow down the hill in the first ride.
 - Step 7, done: search for `= LIFE =`. `LIFE.list` holds plain records of walkers, motorbikes, taxis, vans, buses, dogs, cows, hens and goats; `lifeSim` moves them along the real streets (traffic keeps left) in a ring around the player, `lifeDraw` draws each kind with one instanced mesh (`lifeGeo` bakes a shape, `limb` is what swings). `lifeWant` says how many by hour and place. `LINES` are the short Nepali lines (the owner still has to check them). Birds, kitchen smoke, headlights, engine, voices, horns and animal sounds are there too. `tests/live.js` watches the street for you.
+- Steps 8 and 9, done: search for `THINGS YOU CAN TAKE`. `PARK` holds plain records of rowing boats, cars and motorbikes; `state.veh` is the one you are in; E takes and leaves all of them (`takeVeh`, `leaveVeh`, `vehSim`). `roadAt` keeps wheels on roads, `landing` finds dry ground to step out on. The horse waits where you left it. They show on the big map. Other boats are records in `LIFE.list` (`boatSpawn`, `boatStep`).
 
 ## How the code works
 
@@ -81,4 +82,4 @@ Step 13 also holds: waterfalls, big hills, stone steps, wooden and stone homesta
 - `CHAPTERS`: 5 Pokhara, 7 Nayapul, 8 Chhomrong, 6 Sanctuary, 4 the short sunset ride. 0 to 3 are older rides. `STRETCHES` is the order of the mission.
 - Search for: `MAP FILES`, `THE DAY`, `= SOUND =`, `THE REAL WAY TO BASE CAMP`, `THE REAL POKHARA`.
 - `tools/pokhara.py` makes the Pokhara files, `tools/zone.py` the two valleys, from Overture Maps and Terrain Tiles downloads (`fetch_*.py`).
-- `tests/` plays the game in a headless browser (Playwright): `ride.js` the whole mission, `stream.js` long rides across the map with timings, `perf.js`, `look.js` pictures. A computer without a graphics card cannot measure real FPS: ask the owner for the number in the corner.
+- `tests/` plays the game in a headless browser (Playwright): `ride.js` the whole mission, `stream.js` long rides across the map with timings, `drive.js` boats, car and motorbike, `live.js` street life, `perf.js`, `look.js` pictures. A computer without a graphics card cannot measure real FPS: ask the owner for the number in the corner.
