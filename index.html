@@ -179,6 +179,9 @@
   #talkNext{position:absolute;right:14px;bottom:16px;width:44px;height:44px;border:0;border-radius:50%;background:#1f8a4c;color:#fff;font-size:17px;cursor:pointer}
   #talkGive{position:absolute;right:20px;bottom:calc(100% + 14px)}#talkGive.photo img{width:min(330px,60vw);max-height:46vh;object-fit:contain;transform:rotate(-3deg);box-shadow:0 12px 34px rgba(0,0,0,.5);display:block}#talkGive.flag svg{width:min(260px,56vw);padding:14px;border-radius:16px;background:rgba(255,248,234,.92);display:block}#talkGive.momo span{font-size:86px;line-height:1;filter:drop-shadow(0 8px 12px rgba(0,0,0,.4))}
   #photoView{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(20,10,6,.6);pointer-events:auto;cursor:pointer;z-index:9}#photoView figure{margin:0;padding-bottom:8px;background:#f3e8ce;transform:rotate(-2deg);box-shadow:0 20px 60px rgba(0,0,0,.6);text-align:center;color:#5a3a26;font-size:20px}#photoView img{display:block;width:min(780px,88vw);max-height:74vh;object-fit:contain}
+  #friendPanel{z-index:40}.nameRow{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 14px;font-size:16px}.nameRow input{font:600 18px "Segoe UI",system-ui,sans-serif;padding:10px 14px;width:180px;border-radius:12px;border:2px solid rgba(255,214,120,.6);background:rgba(255,255,255,.92);color:#2c1a12}#friendNote{min-height:1.4em}
+  #friends{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));top:calc(150px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:6px;align-items:flex-start}#friends button{display:flex;align-items:center;gap:8px;padding:7px 12px;border:0;border-radius:12px;background:rgba(30,18,14,.66);color:#fff6e4;font:650 14px "Segoe UI",system-ui,sans-serif;cursor:pointer;pointer-events:auto}#friends i{width:11px;height:11px;border-radius:50%}
+  body.talking #friends,body.opening #friends{display:none}@media (max-width:760px){#friends{top:calc(280px + env(safe-area-inset-top,0px))}}
   body.chat #goArrow,body.chat #minimap,body.chat #bubble,body.chat #fps{display:none!important}
   @media (max-width:760px){#talkNp{font-size:21px}#goal{top:calc(210px + env(safe-area-inset-top,0px))}#goal b{font-size:14px}#goal{max-width:min(400px,90vw);box-sizing:border-box}}
   @media (prefers-reduced-motion:reduce){#offerYes,.ctl.pulse,#minimap.intro{animation:none}}
@@ -367,6 +370,7 @@
     <h2 id="offerT">Annapurna Base Camp</h2><p>Carry a prayer flag to the mountains?</p>
     <div class="row"><button id="offerNo">Keep exploring</button><button id="offerYes"><svg viewBox="0 0 100 100" width="30" height="30" aria-hidden="true"><path d="M94 50 48 90V66H8V34h40V10z" fill="#fff"/></svg>Go!</button></div>
   </div>
+  <div id="friends"></div>
   <div id="goal" class="hidden"><span id="goalIcon"></span><div><b id="goalNp"></b><small id="goalEn"></small></div><button id="photoBtn" class="hidden" aria-label="Look at the photo (I)"><img alt="" src="maps/photo.jpg"></button><span id="flagIcon" class="hidden"></span></div>
   <div id="talk" class="hidden" role="dialog" aria-live="polite" aria-label="Conversation"><div id="talkGive"></div><div id="talkWho"></div><p id="talkNp" lang="ne"></p><p id="talkEn"></p><div id="talkDots"></div><button id="talkNext" aria-label="Next">▶</button></div>
   <div id="photoView" class="hidden" role="dialog" aria-label="Grandfather's photo"><figure><img id="photoImg" alt="An old photo of Fishtail seen from base camp"><figcaption>अन्नपूर्ण बेस क्याम्प</figcaption></figure></div>
@@ -407,6 +411,7 @@
     <h1>Paused</h1>
     <p>Hot chiya. The mountain can wait a minute.</p>
     <button class="primary" id="resumeBtn">Keep riding</button>
+    <button class="primary ghost" id="friendBtn">Ride with a friend</button>
     <button class="primary ghost" id="pauseSunsetBtn">Home screen</button>
     <button class="primary ghost" id="pauseMapBtn">All rides &amp; chapters</button>
     <button class="primary ghost" id="restartBtn">Restart this ride</button>
@@ -457,12 +462,25 @@
   </div>
 </div>
 
+<div class="overlay hidden" id="friendPanel">
+  <div class="card">
+    <div class="route">Together</div>
+    <h1>Ride with a friend</h1>
+    <p>Both of you open this same page and press Ride together. You see each other in Pokhara and on the trail.</p>
+    <label class="nameRow">Your name <input id="friendName" maxlength="16" autocomplete="off" placeholder="Rider"></label>
+    <button class="primary" id="friendGo">Ride together</button>
+    <p id="friendNote" aria-live="polite"></p>
+    <button class="primary ghost" id="friendClose">Back</button>
+  </div>
+</div>
+
 <div class="overlay" id="sunsetStart">
   <div class="card">
     <div class="route">Pokhara · before sunrise</div>
     <h1>Ride into Pokhara</h1>
     <p>The sun is about to find the mountains. Ride down to the lake and see who is awake.</p>
     <button class="primary" id="sunsetRideBtn">Start riding</button>
+    <button class="primary ghost" id="friendBtn2">Ride with a friend</button>
     <button class="primary ghost" id="sunsetOnlyBtn">Sunset ride only</button>
     <button class="primary ghost" id="sunsetMenuBtn">All rides &amp; chapters</button>
     <p class="hint">W / ↑ walk or ride · ← → turn · S back · E gets on and off · Shift run or gallop · Space jump · V view · U sound · N namaste · F frame rate</p>

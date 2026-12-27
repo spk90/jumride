@@ -4359,7 +4359,7 @@ function jetty(s){ /* a few planks from the shore */
   var B=new THREE.BoxGeometry(1,1,1),q=[],i;for(i=0;i<9;i++)q.push([B,i%2?0x9a7448:0x8a6640,0,0.42,-i*0.62,1.7,0.09,0.56]);for(i=0;i<3;i++)[-0.8,0.8].forEach(function(x){q.push([B,0x6b4a2c,x,-0.4,-i*2.3,0.14,2.1,0.14]);});
   var m=new THREE.Mesh(partGeo(q),TM.bits),x=s[0]-Math.sin(s[2])*0.4+Math.cos(s[2])*1.9,y=s[1]-Math.cos(s[2])*0.4-Math.sin(s[2])*1.9;m.position.set(x,0,-(y+CITY_S0));m.rotation.y=Math.PI-s[2];m.receiveShadow=true;world.add(m);
 }
-function nearVeh(){var b=null,bd=9;PARK.forEach(function(v){var d=Math.hypot(v.x-state.dx,v.y-state.s+CITY_S0);if(d<(v.kind==='boat'?5.2:3.4)&&d<bd){bd=d;b=v;}});return b;}
+function nearVeh(){var b=null,bd=9;PARK.forEach(function(v){if(v.by)return;var d=Math.hypot(v.x-state.dx,v.y-state.s+CITY_S0);if(d<(v.kind==='boat'?5.2:3.4)&&d<bd){bd=d;b=v;}});return b;}
 function landing(){ /* dry ground to step out on */
   for(var d=1.6;d<11;d+=0.8)for(var i=0;i<16;i++){var a=state.rel+Math.PI/2+i*Math.PI/8*(i%2?1:-1),x=state.dx+Math.sin(a)*d,y=state.s-CITY_S0+Math.cos(a)*d;if(cityY(x,y)>0.34&&cityFree(x,y,0.5)&&spotFree(y+CITY_S0,x))return [x,y];}
   return null;
@@ -4414,7 +4414,7 @@ function parkDraw(dt,t){
     if(v.kind==='boat'){y=LAKE_Y+0.1+Math.sin(t*1.3+i)*0.035;rz=Math.sin(t*0.9+i*2)*0.03;rx=me?-Math.max(0,Math.sin((state.stroke||0)*6.2832))*0.03:0;}
     else{var f=v.kind==='car'?1.25:0.7,a=cityY(v.x+Math.sin(v.h)*f,v.y+Math.cos(v.h)*f),b=cityY(v.x-Math.sin(v.h)*f,v.y-Math.cos(v.h)*f);y=(a+b)/2+0.08;rx=-Math.atan2(a-b,2*f);m.userData.lean=lerp(m.userData.lean||0,me&&v.kind==='moto'?((input.right?1:0)-(input.left?1:0))*clamp(state.speed/12,0,1)*0.42:0,Math.min(1,dt*6));rz=v.kind==='moto'?(me?m.userData.lean:-0.16):0;}
     m.position.set(v.x,y,-(v.y+CITY_S0));m.rotation.set(rx,Math.PI-v.h,rz,'YXZ');
-    var mv=m.geometry.attributes.mv;if(v.kind==='boat'){var ph=me?(state.stroke||0)*6.2832+1.2:0.4,amp=me?1:0;if(mv.array[0]!==ph||mv.array[1]!==amp){for(var k=0;k<mv.count;k++){mv.array[k*2]=ph;mv.array[k*2+1]=amp;}mv.needsUpdate=true;}}
+    var mv=m.geometry.attributes.mv;if(v.kind==='boat'){var ph=me?(state.stroke||0)*6.2832+1.2:v.by?(v.stroke||0)*6.2832+1.2:0.4,amp=me||v.by?1:0;if(mv.array[0]!==ph||mv.array[1]!==amp){for(var k=0;k<mv.count;k++){mv.array[k*2]=ph;mv.array[k*2+1]=amp;}mv.needsUpdate=true;}}
     if(me){ /* sit the rider in it */
       walkerG.visible=v.kind!=='car';var up=v.kind==='boat'?-0.42:-0.06,back=v.kind==='boat'?0.05:0.22;
       walkerG.position.set(v.x-Math.sin(v.h)*back,y+up,-(v.y-Math.cos(v.h)*back+CITY_S0));walkerG.rotation.set(-rx,-v.h,-rz,'YXZ');
@@ -4423,6 +4423,148 @@ function parkDraw(dt,t){
     }
   });
   if(!state.veh&&walkerG.rotation.x){walkerG.rotation.x=walkerG.rotation.z=0;}
+}
+/* ================= RIDING TOGETHER =================
+   Everybody runs their own game and sends out a small record of where they are,
+   about 15 times a second. NET.friends holds the records that came in, and
+   friendAt() reads them a moment late, so the movement stays smooth.
+   A `wire` carries the records: the room of the shared page, or, in one
+   browser, a second tab. What comes in is only ever read as numbers and a name. */
+var NET={wire:null,me:'',name:'',busy:false,note:'',friends:{},sendT:0,last:'',hi:0,joined:0};
+var NET_DELAY=140,NET_COLOURS=['#ff8a3c','#3fa7e0','#5fc25f','#d86ad0','#f2c33c','#ff6b6b'];
+function netRecord(){ /* what the others get to know */
+  var p=state.player,v=p.veh,h=p.horseSpot||{},r=function(n){return Math.round((n||0)*100)/100;};
+  return {g:1,n:NET.name,z:state.chapter,on:state.mode==='playing'||state.mode==='moving'?1:0,x:r(p.dx),y:r(p.s-CITY_S0),h:r(p.rel),v:r(p.speed),j:r(p.jumpY),
+    m:p.mounted?1:0,k:v?PARK.indexOf(v):-1,o:v?r(p.stroke%1000):0,a:r(h.dx),b:r((h.s||0)-CITY_S0),c:r(h.rel),e:NET.hi,w:Math.round(worldClock.hour*1000)/1000,t:NET.joined};
+}
+function num(q,lo,hi){q=+q;return isFinite(q)?clamp(q,lo,hi):0;}
+function netHear(id,d){ /* a record came in: keep only what we understand */
+  if(id===NET.me||!d||d.g!==1)return;
+  var f=NET.friends[id];if(!f){if(Object.keys(NET.friends).length>=7)return;f=NET.friends[id]={id:id,buf:[],hi:-1,wave:0,ph:0};}
+  f.name=String(d.n||'').replace(/[^\p{L}\p{M}\p{N} ._-]/gu,'').slice(0,16)||'Friend';
+  f.buf.push({at:performance.now(),x:num(d.x,-2e4,2e4),y:num(d.y,-2e4,2e4),h:num(d.h,-7,7),v:num(d.v,-40,40),j:num(d.j,0,9),a:num(d.a,-2e4,2e4),b:num(d.b,-2e4,2e4),c:num(d.c,-7,7),o:num(d.o,0,1000)});
+  if(f.buf.length>24)f.buf.shift();
+  var fresh=f.zone===undefined;f.zone=num(d.z,0,20);f.on=!!d.on;f.mounted=!!d.m;f.veh=Math.round(num(d.k,-1,60));f.hour=num(d.w,0,24);f.since=num(d.t,0,1e15);f.seen=performance.now();
+  if(f.hi>=0&&d.e!==f.hi)f.wave=3;f.hi=num(d.e,0,1e6);
+  if(fresh){showToast(f.name+' is here');tone(659,0.2,'triangle',0.08);tone(880,0.3,'triangle',0.08,null,0.12);netShow();}
+}
+function netGone(id){var f=NET.friends[id];if(!f)return;if(f.rig)scene.remove(f.rig.all);if(f.v)f.v.by=null;delete NET.friends[id];showToast(f.name+' has left');netShow();}
+/* ---- the wires ---- */
+function tabWire(code){ /* two tabs of the same browser; also how the tests ride together */
+  if(!window.BroadcastChannel)return null;var ch;try{ch=new BroadcastChannel('jumride-'+code);}catch(e){return null;}
+  var me='t'+Math.random().toString(36).slice(2,10);
+  ch.onmessage=function(e){var d=e.data;if(d&&typeof d.from==='string')d.bye?netGone(d.from):netHear(d.from,d.rec);};
+  return {me:me,send:function(r){ch.postMessage({from:me,rec:r});},close:function(){ch.postMessage({from:me,bye:1});ch.close();}};
+}
+function roomWire(code){ /* the room of the page itself: everyone who has it open and joined */
+  if(!window.claude||!window.claude.use)return Promise.resolve(null);
+  var late=new Promise(function(r){setTimeout(function(){r(null);},12000);});
+  return Promise.race([late,window.claude.use('room').then(function(room){
+    if(!room)return null;
+    return room.join('ride-'+code).then(function(R){
+      var w={me:'',send:function(r){R.presence({ride:r}).catch(function(){});},close:function(){off();R.leave().catch(function(){});}};
+      var off=R.onPeers(function(c){
+        c.peers.forEach(function(p){if(p.sameTab)w.me=NET.me=p.peer;});
+        c.joined.concat(c.updated).forEach(function(p){if(!p.sameTab&&p.kind==='viewer'&&p.presence)netHear(p.peer,p.presence.ride);});
+        c.left.forEach(function(p){netGone(p.peer);});
+      },function(){netStop('The connection was lost');});
+      return w;
+    });
+  }).catch(function(){return null;})]);
+}
+function netStart(){
+  if(NET.wire||NET.busy)return;NET.busy=true;NET.name=$('friendName').value.trim().slice(0,16)||'Rider';try{localStorage.setItem('rideName',NET.name);}catch(e){}
+  NET.note='Looking for the others…';netShow();
+  roomWire('together').then(function(w){
+    NET.busy=false;w=w||tabWire('together');if(!w){NET.note='This page cannot connect riders.';netShow();return;}
+    NET.wire=w;NET.me=w.me;NET.joined=Date.now();NET.last='';NET.room=!!(window.claude&&w.me===''||w.me[0]!=='t');NET.note='';netShow();
+  });
+}
+function netStop(why){if(NET.wire){NET.wire.close();NET.wire=null;}Object.keys(NET.friends).forEach(netGone);NET.note=why||'';netShow();}
+function netFrame(dt,t){
+  if(!NET.wire)return;
+  NET.sendT-=dt;NET.beat=(NET.beat||0)-dt;
+  if(NET.sendT<=0){NET.sendT=0.066;var r=netRecord(),s=JSON.stringify(r);if(s!==NET.last||NET.beat<=0){NET.last=s;NET.beat=1;NET.wire.send(r);}}
+  var now=performance.now(),host=null;
+  Object.keys(NET.friends).forEach(function(id){var f=NET.friends[id];if(now-f.seen>9000){netGone(id);return;}if(f.on&&(!host||f.since<host.since))host=f;friendFrame(f,dt,t);});
+  if(host&&host.since<NET.joined&&host.zone===state.chapter&&!(state.opening>0)&&Math.abs(host.hour-worldClock.hour)>0.03)worldClock.hour=host.hour;   /* one sky: whoever came first keeps the clock */
+  NET.hudT=(NET.hudT||0)-dt;if(NET.hudT<=0){NET.hudT=0.5;friendChips();}
+}
+/* ---- where a friend is, a moment ago ---- */
+function friendAt(f){
+  var b=f.buf,t=performance.now()-NET_DELAY,i=b.length-1;if(i<0)return null;
+  while(i>0&&b[i].at>t)i--;
+  var p=b[i],q=b[i+1];
+  if(!q){var e=Math.min(0.35,Math.max(0,(t-p.at)/1000));return {x:p.x+Math.sin(p.h)*p.v*e,y:p.y+Math.cos(p.h)*p.v*e,h:p.h,v:p.v,j:p.j,o:p.o,a:p.a,b:p.b,c:p.c};}
+  if(Math.hypot(q.x-p.x,q.y-p.y)>25)return q;
+  var k=clamp((t-p.at)/Math.max(1,q.at-p.at),0,1);
+  return {x:lerp(p.x,q.x,k),y:lerp(p.y,q.y,k),h:angleLerp(p.h,q.h,k),v:lerp(p.v,q.v,k),j:lerp(p.j,q.j,k),o:q.o<p.o?q.o:lerp(p.o,q.o,k),a:q.a,b:q.b,c:q.c};
+}
+/* ---- a second horse and rider ---- */
+function copyRig(root,parts){ /* a copy that shares the shapes; also tells which joint became which */
+  var c=root.clone(true),A=[],B=[];root.traverse(function(o){A.push(o);});c.traverse(function(o){B.push(o);});
+  return {g:c,parts:parts.map(function(p){return B[A.indexOf(p)];})};
+}
+function nameTag(text,colour){
+  var c=document.createElement('canvas');c.width=256;c.height=64;var x=c.getContext('2d');x.font='700 32px "Segoe UI",system-ui,sans-serif';var w=Math.min(244,x.measureText(text).width+34);
+  x.fillStyle=colour;x.beginPath();x.roundRect?x.roundRect(128-w/2,8,w,48,24):x.rect(128-w/2,8,w,48);x.fill();x.fillStyle='#1c120c';x.textAlign='center';x.textBaseline='middle';x.fillText(text,128,33,232);
+  var s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:true,transparent:true,fog:false}));s.scale.set(3.2,0.8,1);s.renderOrder=16;return s;
+}
+function friendRig(f){
+  var n=0;for(var i=0;i<f.id.length;i++)n=(n*31+f.id.charCodeAt(i))%997;f.colour=NET_COLOURS[n%NET_COLOURS.length];
+  var H=copyRig(horse,[horseBody,neckG,tailMesh,riderG].concat(legs.map(function(l){return l.hip;}),legs.map(function(l){return l.knee;}))),W=copyRig(walkerG,[walkerLegL,walkerLegR,walkerArmL,walkerArmR]);
+  var coat=new THREE.Color([0x6d6a70,0xd9c7a8,0x4a3a34,0xb9a184][n%4]);
+  H.parts[3].traverse(function(o){o.rider=true;});H.g.traverse(function(o){if(o.isMesh&&!o.rider&&o.material.color){o.material=o.material.clone();o.material.color.multiply(coat);}});
+  var all=new THREE.Group();all.add(H.g);all.add(W.g);var tag=nameTag(f.name,f.colour);all.add(tag);scene.add(all);f.tagName=f.name;
+  H.g.visible=W.g.visible=true;H.parts[3].visible=true;H.g.rotation.order=W.g.rotation.order='YXZ';W.g.rotation.x=W.g.rotation.z=0;return {all:all,H:H,W:W,tag:tag};
+}
+function friendFrame(f,dt,t){
+  var q=friendAt(f),near=q&&f.on&&f.zone===state.chapter&&isCity()&&state.mode!=='title';if(q)f.at=q;f.near=near;
+  if(!near){if(f.rig)f.rig.all.visible=false;if(f.v){f.v.by=null;f.v=null;}return;}
+  if(!f.rig||f.tagName!==f.name){if(f.rig)scene.remove(f.rig.all);f.rig=friendRig(f);}
+  var R=f.rig,H=R.H,W=R.W,P=H.parts,sp=Math.abs(q.v),S=function(y){return -(y+CITY_S0);},gy=cityY(q.x,q.y)+Math.max(0,q.j);R.all.visible=true;f.wave=Math.max(0,f.wave-dt);
+  /* the boat, car or motorbike they are in is the same one that stands in your town */
+  var v=PARK[f.veh]||null;if(v===state.veh)v=null;if(f.v&&f.v!==v)f.v.by=null;f.v=v;if(v){v.by=f.id;v.x=q.x;v.y=q.y;v.h=q.h;v.stroke=q.o;v.col.dx=q.x;v.col.s=q.y+CITY_S0;}
+  /* the horse: under them, or waiting where they left it */
+  var hx=f.mounted?q.x:q.a,hy=f.mounted?q.y:q.b,hh=f.mounted?q.h:q.c,hs=f.mounted?sp:0,g=cityY(hx,hy),c=Math.cos(hh)*3,s=Math.sin(hh)*3;
+  H.g.position.set(hx,f.mounted?gy:g,S(hy));H.g.rotation.y=-hh;H.g.rotation.x=f.mounted?clamp(Math.atan2(cityY(hx+s,hy+c)-cityY(hx-s,hy-c),6),-0.4,0.45):0;
+  if(hs>0.3)f.ph+=dt*(3.2+hs*0.58);var gal=clamp((hs-13)/10,0,1),sw=lerp(0.52,0.85,gal)*clamp(hs/12,0,1.15);
+  legs.forEach(function(L,i){var tr=(L.front===(L.side<0))?0:Math.PI,ga=L.front?(L.side<0?0:0.38):(Math.PI+(L.side<0?0:0.38)),of=lerp(tr,ga,gal);P[4+i].rotation.x=Math.sin(f.ph+of)*sw;P[4+legs.length+i].rotation.x=hs>0.3?Math.max(0,-Math.sin(f.ph+of-0.7))*0.9*clamp(hs/12,0,1.1)+0.06:0.05;});
+  P[0].position.y=hs>0.3?Math.abs(Math.sin(f.ph))*lerp(0.07,0.17,gal)*clamp(hs/13,0,1.2):0;P[1].rotation.x=hs>0.3?Math.sin(f.ph+0.6)*0.08:Math.max(0,Math.sin(t*0.45+1))*0.4;P[2].rotation.z=Math.sin(t*2.1)*0.2;
+  P[3].visible=f.mounted;P[3].rotation.x=lerp(0.03,0.3,gal)*clamp(hs/13,0,1.15);
+  /* on foot, or sitting in what they took */
+  W.g.visible=!f.mounted&&!(v&&v.kind==='car');var up=0;
+  if(W.g.visible){
+    var A=W.parts,boat=v&&v.kind==='boat',y=boat?LAKE_Y+0.1-0.42:gy+(v?0.02:0),k=v?0:sp>0.3?Math.sin(t*(sp>3.6?11:7.6))*(sp>3.6?0.8:0.55):0,pull=boat?Math.sin(q.o*6.2832+1.2)*0.45:0;
+    W.g.position.set(q.x,y,S(q.y));W.g.rotation.y=-q.h;W.g.rotation.x=-pull*0.25;
+    A[0].rotation.x=v?(boat?1.45:1.15):k;A[1].rotation.x=v?(boat?1.45:1.15):-k;A[2].rotation.x=v?1.1+pull:-k*0.8;A[3].rotation.x=v?1.1+pull:k*0.8;
+    if(f.wave>0){A[3].rotation.x=2.7;A[3].rotation.z=Math.sin(t*9)*0.4;}else A[3].rotation.z=0;up=2.6;
+  }else up=f.mounted?4.2:2.5;
+  var d=Math.hypot(q.x-state.dx,q.y-state.s+CITY_S0),z=clamp(d/16,0.8,5);R.tag.position.set(q.x,gy+up+0.3*z,S(q.y));R.tag.scale.set(2.6*z,0.65*z,1);
+  if(f.wave>2.9){tone(523.25,0.3,'sine',0.07);tone(659.25,0.4,'sine',0.06,null,0.1);showToast(f.name+' says Namaste 🙏');f.wave=2.8;}
+}
+/* ---- on screen ---- */
+function friendList(){return Object.keys(NET.friends).map(function(k){return NET.friends[k];});}
+function netShow(){
+  var on=!!NET.wire,l=friendList();$('friendGo').textContent=NET.busy?'Connecting…':on?'Stop riding together':'Ride together';
+  $('friendName').disabled=on||NET.busy;$('friendNote').textContent=NET.note||(on?l.length?l.map(function(f){return f.name;}).join(', ')+(l.length>1?' are':' is')+' riding with you.':'You are in. Now your friend opens the same page and presses Ride together.':'');friendChips();
+}
+function friendChips(){
+  var box=$('friends'),l=NET.wire?friendList():[];while(box.children.length>l.length)box.removeChild(box.lastChild);
+  while(box.children.length<l.length){var b=document.createElement('button');b.appendChild(document.createElement('i'));b.appendChild(document.createElement('span'));b.addEventListener('click',function(){goToFriend(this.dataset.id);});box.appendChild(b);}
+  l.forEach(function(f,i){var b=box.children[i],q=f.at,d=q?Math.hypot(q.x-state.dx,q.y-state.s+CITY_S0):0;b.dataset.id=f.id;b.firstChild.style.background=f.colour||'#fff';
+    b.lastChild.textContent=f.name+(!f.on?' · resting':f.zone!==state.chapter?' · somewhere else':d<1000?' · '+Math.round(d)+' m':' · '+(d/1000).toFixed(1)+' km');b.title='Go to '+f.name;});
+}
+function goToFriend(id){
+  var f=NET.friends[id];if(!f||!f.at||!f.on||state.mode!=='playing'||state.mission.talk||state.opening>0)return;
+  if(f.zone!==state.chapter){showToast(f.name+' is on another part of the way');return;}
+  if(state.veh)leaveVeh();if(state.veh)return;
+  fadeTo(function(){
+    var q=f.at,n=nearestStreet(q.x,q.y),x=q.x,y=q.y;
+    for(var i=0;i<40;i++){var a=i*2.4,r=3+i*0.35,X=q.x+Math.sin(a)*r,Y=q.y+Math.cos(a)*r;if(cityFree(X,Y,1.1)){x=X;y=Y;break;}if(i===39){x=n.x;y=n.y;}}
+    function land(){state.dx=x;state.s=y+CITY_S0;state.rel=Math.atan2(q.x-x,q.y-y);state.speed=0;state.mounted=true;state.camYaw=-state.rel;if(tiled())settleTiles(330,TILE.ground);cullChunks(state.s);setMountUI();placeAvatar(0.016,0,true);state.mode='playing';}
+    if(tiled())loadMaps(filesNear(x,y,700),land);else land();
+  });
 }
 /* ================= SOUND =================
    Everything you hear is made here by the browser: no recordings, nothing to
@@ -4684,7 +4826,7 @@ function emitSim(type,data){
 var state={mode:'title',chapter:5,ride:'horse',player:players[0],
   gaitPhase:0,lastHoof:0,camYaw:0,shake:0,prevMode:'playing'};
 ['s','dx','rel','speed','jumpY','jumpV','grounded','flyH','flyV','stamina',
- 'hearts','flags','time','checkpoint','invuln','slowTimer','gallop','exhausted','mounted','horseSpot','hopT','wantOff','mission'
+ 'hearts','flags','time','checkpoint','invuln','slowTimer','gallop','exhausted','mounted','horseSpot','hopT','wantOff','mission','veh','stroke','barahi'
 ].forEach(function(k){
   Object.defineProperty(state,k,{
     get:function(){return state.player[k];},
@@ -4763,6 +4905,7 @@ function nearVillager(){
   return isCity()?nearPed():null;
 }
 function greet(){
+  if(NET.wire&&friendList().some(function(f){return f.near&&Math.hypot(f.at.x-state.dx,f.at.y-state.s+CITY_S0)<40;})){NET.hi++;tone(523.25,0.3,'sine',0.07);tone(659.25,0.4,'sine',0.06,null,0.1);showToast('Namaste 🙏');return;}
   var v=nearVillager();if(!v)return;
   if(v.t!==undefined){v.hi=true;v.greet=3.2;state.greets++;lifeSay(v,v.t===LK.trekker?'trekker':v.t===LK.monk?'monk':'hello');emitSim('hi',{});return;}
   v.greeted=true;v.namaste=3;state.greets++;
@@ -5098,7 +5241,7 @@ function drawWorld(){
   var px=WX(ll.lng),py=WY(ll.lat),r=isCity()?state.rel:0;x.save();x.translate(px,py);x.fillStyle='rgba(232,80,46,.25)';x.beginPath();x.arc(0,0,24,0,7);x.fill();x.rotate(r);x.beginPath();x.moveTo(0,-17);x.lineTo(12,13);x.lineTo(0,6);x.lineTo(-12,13);x.closePath();x.fillStyle='#e8502e';x.strokeStyle='#fff';x.lineWidth=3;x.fill();x.stroke();x.restore();
 }
 function placeLL(s,dx){return isCity()?[ZONE.lng+dx/98100,ZONE.lat+(s-CITY_S0)/110830]:[playerLatLng().lng,playerLatLng().lat];}
-function worldIcons(){var o=[];if(!state.mounted&&horseGap()>6){var q=placeLL(state.horseSpot.s,state.horseSpot.dx);o.push(['🐎',q[0],q[1],'#7a4a22']);}PARK.forEach(function(v){if(v===state.veh)return;var q=placeLL(v.y+CITY_S0,v.x);o.push([VEH[v.kind].icon,q[0],q[1],VEH[v.kind].colour]);});return o;}
+function worldIcons(){var o=[];if(!state.mounted&&horseGap()>6){var q=placeLL(state.horseSpot.s,state.horseSpot.dx);o.push(['🐎',q[0],q[1],'#7a4a22']);}PARK.forEach(function(v){if(v===state.veh)return;var q=placeLL(v.y+CITY_S0,v.x);o.push([VEH[v.kind].icon,q[0],q[1],VEH[v.kind].colour]);});friendList().forEach(function(f){if(!f.near)return;var q=placeLL(f.at.y+CITY_S0,f.at.x);o.push(['🙂',q[0],q[1],f.colour||'#ff8a3c']);});return o;}
 function inOpen(l,a){var c=false;NP.open.forEach(function(r){for(var i=0,j=r.length-2;i<r.length;j=i,i+=2){var xi=NP.box[0]+r[i]/1e4,yi=NP.box[2]+r[i+1]/1e4,xj=NP.box[0]+r[j]/1e4,yj=NP.box[2]+r[j+1]/1e4;if((yi>a)!==(yj>a)&&l<(xj-xi)*(a-yi)/(yj-yi)+xi)c=!c;}});return c;}
 (function(){
   var cv=$('worldMap'),pt=wm.ptr,note=null;
@@ -5233,6 +5376,12 @@ $('viewBtn').addEventListener('click',toggleEyes);
 $('offerYes').addEventListener('click',function(){initAudio();answerMission(true);});
 $('talk').addEventListener('click',function(){initAudio();nextLine();});
 $('photoBtn').addEventListener('click',function(){togglePhoto(true);});$('photoView').addEventListener('click',function(){togglePhoto(false);});
+(function(){var n='';try{n=localStorage.getItem('rideName')||'';}catch(e){}$('friendName').value=n;})();
+$('friendGo').addEventListener('click',function(){initAudio();NET.wire?netStop():netStart();});
+$('friendName').addEventListener('keydown',function(e){e.stopPropagation();if(e.key==='Enter')netStart();});
+$('friendClose').addEventListener('click',function(){$('friendPanel').classList.add('hidden');});
+[$('friendBtn'),$('friendBtn2')].forEach(function(b){b.addEventListener('click',function(){netShow();$('friendPanel').classList.remove('hidden');});});
+window.addEventListener('pagehide',function(){if(NET.wire)NET.wire.close();});
 $('offerNo').addEventListener('click',function(){initAudio();answerMission(false);});
 $('abcBtn').addEventListener('click',function(){initAudio();if(state.mode==='playing'&&!state.mission.on)state.mission.wait=0;});
 $('sunsetMenuBtn').addEventListener('click',showMapMenu);
@@ -6146,6 +6295,7 @@ function frame(){
     animateAvatar(dt,t);
     placeAvatar(dt,t,false);
     updateAmbient(dt,t);
+    netFrame(dt,t);
     updateParticles(dt);
     updateCamera(dt,t);
     runTileJobs(3);
