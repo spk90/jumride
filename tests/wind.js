@@ -1,0 +1,15 @@
+// Wind: grass, tree tops and flags move, rocks and trunks do not, and no grass grows on roads, in houses or in water. node tests/wind.js
+const H=require('./h.js');let bad=0;const ok=(c,l)=>{console.log(c?'ok  ':'FAIL',l);if(!c)bad++};
+(async()=>{const g=await H.open({w:640,h:360}),ev=(f,a)=>g.p.evaluate(f,a);g.p.on('console',m=>{if(/shader|WebGLProgram/i.test(m.text()))ok(false,m.text().slice(0,300))});
+await ev(()=>__g.startScene(5));await g.p.waitForFunction("__g.state.mode==='playing'");
+await ev(()=>{window.moves=(geo,mat)=>{ /* one plant alone in front of the camera, drawn at several moments */
+ const T=__e('THREE'),sc=new T.Scene(),im=new T.InstancedMesh(geo,mat,1),R=__g.renderer,rt=new T.WebGLRenderTarget(200,200),out=[],M=new T.Matrix4().setPosition(5000,0,5000);im.setMatrixAt(0,M);im.setColorAt(0,new T.Color(1,1,1));im.frustumCulled=false;sc.add(im);sc.add(new T.AmbientLight(0xffffff,3));sc.background=new T.Color(0);geo.computeBoundingBox();const h=geo.boundingBox.max.y,K=new T.OrthographicCamera(-h/2,h/2,h/2,-h/2,.1,100);K.position.set(5020,h/2,5020);K.lookAt(5000,h/2,5000);const u=__e('uTime'),t=u.value;
+ for(let k=0;k<5;k++){u.value=10+k*.7;R.setRenderTarget(rt);R.render(sc,K);const b=new Uint8Array(160000);R.readRenderTargetPixels(rt,0,0,200,200,b);out.push(b)}R.setRenderTarget(null);u.value=t;
+ let top=0,low=0,all=0;for(let i=0;i<40000;i++){let d=0;for(let k=1;k<5;k++)d=Math.max(d,Math.abs(out[k][i*4+1]-out[0][i*4+1]));if(out[0][i*4+1]>8)all++;if(d>12)(i>=20000?top++:low++)}return {top,low,all}}});
+const TM=n=>ev(n=>{const T=__e('TM');return n==='tree'?moves(T.treeG,T.tree):n==='pine'?moves(T.pineG,T.tree):n==='grass'?moves(__e('TURF').im.geometry,Object.assign(__e('TURF').im.material)):moves(T.wildG[+n],T.wildM[+n])},n);
+let r=await TM('tree');ok(r.top>150&&r.top>r.low*3,'tree tops sway, the trunk stands '+JSON.stringify(r));
+r=await TM('pine');ok(r.top>150&&r.top>r.low*2,'pines sway '+JSON.stringify(r));r=await TM('0');ok(r.all>2000&&!r.top&&!r.low,'rocks stand still '+JSON.stringify(r));r=await TM('2');ok(r.top>300,'flags on the poles flutter '+JSON.stringify(r));
+r=await TM('1');ok(r.top>50,'shrubs move '+JSON.stringify(r));
+for(const [n,x,y] of [['Lakeside',-150,-120],['Sarangkot',-870,3700]]){r=await ev(async q=>{await goTo(q[0],q[1],0);for(let k=0;k<40;k++)__e('turfDraw')();const im=__e('TURF').im,M=new (__e('THREE').Matrix4)(),o={n:0,road:0,wet:0,house:0};for(let i=0;i<im.count;i++){im.getMatrixAt(i,M);if(!M.elements[0]&&!M.elements[2])continue;o.n++;const X=M.elements[12],Y=-M.elements[14]-2000,s=__g.nearestStreet(X,Y);if(s.d<s.g[2]+.3)o.road++;if(__g.cityY(X,Y)<.4)o.wet++;if(__e('insideHouse')(X,Y))o.house++}return o},[x,y]);ok(r.n>300&&!r.road&&!r.wet&&!r.house,n+' grass '+JSON.stringify(r))}
+r=await ev(()=>{const q=__g.quality||__e('quality'),l=q.level,c=[];for(const k of [0,2,3]){q.level=k;__e('turfDraw')();const m=__e('TURF').im;c.push(m.visible?m.count:0)}q.level=l;return c});ok(r[0]>r[1]&&r[1]>0&&!r[2],'less grass on a slow computer '+r);
+console.log(bad?'FAILED '+bad:'ALL PASS');await g.close()})().catch(e=>{console.log('CRASH',e.message.slice(0,700));process.exit(1)});

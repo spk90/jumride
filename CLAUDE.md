@@ -68,7 +68,7 @@ A momo seller sends you to a grandfather who never reached base camp. He gives y
 
 Step 13 also holds: waterfalls, big hills, stone steps, wooden and stone homestays, trekkers, tourists and locals walking both ways, chickens; homestays as save points (rest, eat dal bhat, the game saves, you wake to a new view); snow that starts to fall near the top; danger from Himalayan black bears and snow leopards (tigers do not live up there).
 
-## What exists today (version 32)
+## What exists today (version 33)
 
 - Step 1, done: Pokhara is 6.4 by 6.4 km at true size, with 25,688 houses and 316 km of roads and paths: the whole of Fewa Lake, Damside, the Peace Pagoda, Khapaudi, Pame and Sarangkot. It is cut into 64 map files and loaded near the player only.
 - Step 2, done: the full 86 km line. In Pokhara the trail follows Lakeside road, Hallan Chowk and the road to Zero Kilometer. Then three real stretches on the way: Nayapul to Birethanti, the Jhinu bridge to Chhomrong, and the Sanctuary up to ABC. A travel card covers the gaps.
@@ -101,6 +101,8 @@ Step 13 also holds: waterfalls, big hills, stone steps, wooden and stone homesta
 - **Step 4, water** (v31): `mirrorFrame` draws a small second picture from under the lake every second frame (only objects with layer 1, see `mirrored()`); it stops at quality level 2 and the lake falls back to plain sky colours. `depthTexture` tells the shader how deep the lake is, for the see-through shore. The lake lies at height 0 (`LAKE_Y`); until v30 it was drawn 1.75 m too low.
 
 - **v32 scatter**: `poisson(size,r,rnd)` (points never closer than r, never in rows) places rocks, shrubs and prayer-flag poles per 400 m tile in `buildDetail`; the dice are seeded from the tile so everyone gets the same land. `room()` keeps them off roads, houses, water and trees. `pineLand(x,y,h)` decides which of the mapped trees are pines (above 70 m over the lake, more of them higher up). `spaced()` does the same spacing rule in the mountain scenes. In Pokhara `spaced()` also thins the mapped trees to 3.5 m apart. Test: `tests/scatter.js`.
+
+- **v33 wind**: `WIND` (GLSL) makes gusts that cross the land; `sway(material,'tree'|'grass'|'mast')` bends instanced plants on the graphics card, `plant(...,air)` uses it in the mountain scenes. `TURF`/`turfDraw` keep an 88 m square of real grass around the player in Pokhara (seeded per 8 m square, off roads, houses and water; half at quality level 2, none at 3 or when flying high). Tree shadows do not sway. Test: `tests/wind.js`.
 
 ## How the code works
 
