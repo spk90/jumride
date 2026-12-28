@@ -1369,19 +1369,19 @@ function cragMap(snowy){return 'vec3 cn=abs(normalize(vWN));vec3 cw=cn*cn*cn*cn;
   +'vec3 g1=texture2D(map,vWP.zy*vec2(.017,.034)).rgb*cw.x+texture2D(map,vWP.xz*.03).rgb*cw.y+texture2D(map,vWP.xy*vec2(.017,.034)).rgb*cw.z;'
   +'float g2=texture2D(map,vWP.xz*.0041+vWP.y*.003).g;float steep=1.-smoothstep(.55,.86,cn.y);'
   +'float ck=smoothstep(.30,.52,g1.g/(g2+.25));vec3 dt=mix(vec3(.72+.5*g1.g),vec3(.42+.75*ck),steep);diffuseColor.rgb*=dt*(.78+.45*g2);'
-  +'float led=sin((vWP.y+g2*46.)*.34)*.5+.5;diffuseColor.rgb*=1.-steep*.2*led*led;'
+  +'if(steep>.01){float r1=tri(rkT,vWP*.05,cw).b,r2=tri(rkT,vWP*.0085+.4,cw).b;diffuseColor.rgb*=mix(1.,.45+.62*r1+.62*r2,steep);}'
   +(snowy?'float sn=min((vWP.y+snB-4510.)/560.,1.05+(vWP.y+snB-4900.)*.00022)+(g2-.62)*2.6+(g1.g-.6)*1.1+(cn.y-.8)*3.;diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.80,.86,.97),vec3(.95,.95,.98),smoothstep(.35,.8,g2+.35*(g1.g-.5))),smoothstep(.0,.16,sn));':'');}
 function cragMaterial(snowy){
   var m=new THREE.MeshLambertMaterial({vertexColors:true,map:grainTex});
   m.onBeforeCompile=function(s){s.vertexShader=CRAG_V+s.vertexShader.replace('#include <begin_vertex>',CRAG_V2);
-    s.uniforms.snB=SNOW_BASE;s.fragmentShader=CRAG_V+'uniform float snB;\n'+s.fragmentShader.replace('#include <map_fragment>','').replace('#include <color_fragment>','#include <color_fragment>\n'+cragMap(snowy));};
+    s.uniforms.snB=SNOW_BASE;s.uniforms.plain=PLAIN;s.uniforms.rkT={value:closeTexture()};s.fragmentShader=CRAG_V+'uniform float snB;uniform sampler2D rkT;\n'+TRI+s.fragmentShader.replace('#include <map_fragment>','').replace('#include <color_fragment>','#include <color_fragment>\n'+cragMap(snowy));};
   return m;
 }
 function peakMaterial(){ /* real peaks: first light catches the summits while the valley is still dark */
   var m=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true,map:grainTex});
   m.onBeforeCompile=function(s){s.uniforms.rs=DAYN.rs;s.uniforms.line=DAYN.line;s.uniforms.warm=DAYN.warm;s.uniforms.gold=DAY.snowLit;
     s.vertexShader=CRAG_V+s.vertexShader.replace('#include <begin_vertex>',CRAG_V2);
-    s.uniforms.snB=SNOW_BASE;s.fragmentShader=CRAG_V+'uniform float snB;uniform vec3 rs;uniform float line;uniform float warm;uniform vec3 gold;\n'+s.fragmentShader.replace('#include <map_fragment>','').replace('#include <color_fragment>','#include <color_fragment>\n'+cragMap(true)).replace('#include <opaque_fragment>',
+    s.uniforms.snB=SNOW_BASE;s.uniforms.plain=PLAIN;s.uniforms.rkT={value:closeTexture()};s.fragmentShader=CRAG_V+'uniform float snB;uniform sampler2D rkT;uniform vec3 rs;uniform float line;uniform float warm;uniform vec3 gold;\n'+TRI+s.fragmentShader.replace('#include <map_fragment>','').replace('#include <color_fragment>','#include <color_fragment>\n'+cragMap(true)).replace('#include <opaque_fragment>',
       'float ly=line*4200.+3800.-snB;float up=smoothstep(ly-250.,ly+350.,vWP.y);vec3 wn=normalize(cross(dFdx(vWP),dFdy(vWP)));float gl=max(dot(wn,rs),0.);'
       +'outgoingLight=mix(outgoingLight,diffuseColor.rgb*pow(gold,vec3(2.4))*(.3+.95*gl),up*warm*.92*smoothstep(0.,.4,gl));\n#include <opaque_fragment>');};
   return m;
@@ -1390,7 +1390,7 @@ function buildCityGround(){
   var C=loadCity(),D=CITY_DATA;if(!grainTex)grainTex=noiseTexture(256,150,300,true,8);
   var m=new THREE.MeshLambertMaterial({vertexColors:true,map:grainTex}),x1=D.x0+D.g*(D.nx-1),y1=D.y0+D.g*(D.ny-1);
   SNOW_BASE.value=D.base||ZONE.base||0;
-  if(D.valley)m=fieldMaterial();else if(D.alpine)m=cragMaterial(true);
+  if(D.valley)m=closeUp(fieldMaterial(),1,1.7);else if(D.alpine)m=closeUp(cragMaterial(true),1,1.2);
   if(D.tile){startTiles();buildMid();gridTiles(C.ch,C.ck,D.cnx,D.cny,D.cx0,D.cy0,D.cg,D.cq,40,function(x,y){return x>=D.x0&&x<x1&&y>=D.y0&&y<y1;},m);buildFar();return;}
   gridTiles(C.h,C.k,D.nx,D.ny,D.x0,D.y0,D.g,D.q||50,D.alpine?50:34,null,m);
   if(D.mh){var mx=D.mx0+D.mg*(D.mnx-1),my=D.my0+D.mg*(D.mny-1);
@@ -1644,7 +1644,7 @@ function landGeo(i0,j0,n,st,low){ /* n x n squares of st*10 m, from the height g
 function landColor(k,x,y,up,h,c){
   cityGroundColor(k,x,y,c);var hill=smooth(8,40,h);
   if(k===5&&hill>0){var m=vnoise(x*0.06,y*0.06+3);c.lerp(_cg.setHex(0x3f6134).lerp(_cg2.setHex(0x5c7d42),m),hill);}
-  c.lerp(_cg.setHex(0x7c7468),smooth(0.32,0.5,1-up)*0.7*hill);return c;
+  return c;
 }
 var _cg2=new THREE.Color();
 function sunk(P,a){return P[a*3+1]<-1;}
@@ -2439,7 +2439,6 @@ function valleyColor(k,x,y,up,h,c){
   cityGroundColor(k,x,y,c);
   if(k===5)c.setHex(0x3f6134).lerp(_cg.setHex(0x5c7d42),m);
   c.lerp(_cg.setHex(0x7d7748),smooth(2700,3500,alt+(n-0.5)*500)*0.8);
-  c.lerp(_cg.setHex(0x7c7468),smooth(0.42,0.6,1-up)*0.75);
   c.lerp(_cg.setHex(0x6f6a70),smooth(3700,4500,alt+(n-0.5)*500));
   c.lerp(_cg.setHex(0xf3f3fa),smooth(4400,5200,alt+(n-0.5)*700)*smooth(0.34,0.58,up+smooth(5200,7000,alt)*0.14));
   return c;
@@ -2462,7 +2461,11 @@ function closeTexture(){
         wrap(x,y,12,function(X,Y){c.fillStyle=grey(48,0.7);c.beginPath();c.ellipse(X+q*0.22,Y+q*0.28,q,q*e,a,0,7);c.fill();c.fillStyle=grey(v);c.beginPath();c.ellipse(X,Y,q*0.92,q*e*0.9,a,0,7);c.fill();c.fillStyle=grey(v+32,0.8);c.beginPath();c.ellipse(X-q*0.2,Y-q*0.22,q*0.5,q*e*0.45,a,0,7);c.fill();});})();}
     var d=c.getImageData(0,0,N,N).data,sum=0;for(k=0;k<N*N;k++){out[k*4+ch]=d[k*4];sum+=d[k*4];}closeMean[ch]=sum/(N*N*255);
   });
-  for(k=0;k<N*N;k++)out[k*4+3]=255;
+  /* blue: broken rock. Every spot belongs to the nearest of some scattered points; a face has its own tilt to the light, the seams are dark */
+  function cells(n){var p=[];for(var i=0;i<n*n;i++)p.push([r(),r(),0.35+r()*0.4,r()*6.28]);
+    return function(x,y){var u=x/N*n,v=y/N*n,I=Math.floor(u),J=Math.floor(v),a=9,b=9,q=null,qx=0,qy=0;for(var j=-1;j<2;j++)for(var i=-1;i<2;i++){var c=p[((J+j+n)%n)*n+(I+i+n)%n],dx=I+i+c[0]-u,dy=J+j+c[1]-v,d=Math.sqrt(dx*dx+dy*dy);if(d<a){b=a;a=d;q=c;qx=dx;qy=dy;}else if(d<b)b=d;}
+      return (q[2]+(qx*Math.cos(q[3])+qy*Math.sin(q[3]))*0.45)*smooth(0,0.13,b-a)+0.1*(1-smooth(0,0.13,b-a));};}
+  var big=cells(6),small=cells(19);for(k=0;k<N*N;k++){out[k*4+2]=clamp(big(k%N,k/N|0)*0.62+small(k%N,k/N|0)*0.42,0,1)*255;out[k*4+3]=255;}
   var t=closeTex=new THREE.DataTexture(out,N,N,THREE.RGBAFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.needsUpdate=true;return t;
 }
 /* grass: 1 picks blades or grit from the ground's own colour, 0 is always grit */
@@ -2472,17 +2475,25 @@ function closeUp(m,grass,amount){
     s.uniforms.cuT={value:closeTexture()};s.uniforms.cuM={value:new THREE.Vector2(closeMean[0],closeMean[1])};
     s.vertexShader='varying vec3 cuP;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\ncuP=vec3((modelMatrix*vec4(transformed,1.)).xz,-mvPosition.z);');
     s.fragmentShader='uniform sampler2D cuT;uniform vec2 cuM;varying vec3 cuP;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'
-      +'{float ca=1.-smoothstep(14.,46.,cuP.z);if(ca>0.){vec2 c1=texture2D(cuT,cuP.xy*.385).rg-cuM;vec2 c2=texture2D(cuT,mat2(.8,.6,-.6,.8)*cuP.xy*.143+.37).rg-cuM;'   /* the second, larger copy hides the repeat */
+      +'{float ca=(1.-smoothstep(14.,46.,cuP.z))*(1.-.8*smoothstep(.5,.75,diffuseColor.b));if(ca>0.){vec2 c1=texture2D(cuT,cuP.xy*.385).rg-cuM;vec2 c2=texture2D(cuT,mat2(.8,.6,-.6,.8)*cuP.xy*.143+.37).rg-cuM;'   /* the second, larger copy hides the repeat */
       +(grass?'float cg=smoothstep(-.01,.05,diffuseColor.g-diffuseColor.r*1.04);':'float cg=0.;')
       +'float cv=mix(c1.g+c2.g*.5,c1.r*1.15+c2.r*.7,cg);diffuseColor.rgb*=1.+ca*'+amount.toFixed(2)+'*cv;'
       +'diffuseColor.rgb*=mix(vec3(1.),vec3(1.+cv*.22,1.+cv*.1,1.-cv*.2),ca*cg);}}');};
   m.customProgramCacheKey=function(){return key;};return m;
 }
+var PLAIN={value:0};   /* 1 when the frame rate is low: the ground texture then comes from one side only */
+var TRI='uniform float plain;vec3 tri(sampler2D t,vec3 p,vec3 w){if(plain>.5)return texture2D(t,p.xz+p.y*.6).rgb;return texture2D(t,p.zy).rgb*w.x+texture2D(t,p.xz).rgb*w.y+texture2D(t,p.xy).rgb*w.z;}\n';   /* seen from three sides, so nothing is stretched on a steep slope */
 function fieldMaterial(){ /* hillside fields are cut into steps: the steps are drawn, not built */
   var m=new THREE.MeshLambertMaterial({vertexColors:true,map:grainTex});
   m.onBeforeCompile=function(s){
-    s.vertexShader='attribute float terr;varying float vT;varying vec3 vWP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWP=position;vT=terr;');
-    s.fragmentShader='varying float vT;varying vec3 vWP;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'
+    s.uniforms.plain=PLAIN;s.uniforms.rkT={value:closeTexture()};
+    s.vertexShader='attribute float terr;varying float vT;varying vec3 vWP;varying vec3 vGN;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWP=position;vT=terr;vGN=normal;');
+    /* grass, dirt and rock share the ground by slope, with ragged soft borders; snow by height is in cragMap */
+    s.fragmentShader='varying float vT;varying vec3 vWP;varying vec3 vGN;uniform sampler2D rkT;\n'+TRI+s.fragmentShader.replace('#include <map_fragment>','').replace('#include <color_fragment>','#include <color_fragment>\n'
+      +'vec3 tn=normalize(vGN),tw=tn*tn;tw*=tw;tw/=tw.x+tw.y+tw.z;vec3 gr=tri(map,vWP*.1667,tw);float g2=texture2D(map,vWP.xz*.0113).g;diffuseColor.rgb*=gr*(.8+.34*g2);'
+      +'float sl=1.-tn.y+(g2-.6)*.5+(gr.g-.6)*.12+min(vT,0.)*.05,rk=smoothstep(.43,.53,sl),di=smoothstep(.30,.44,sl)*(1.-rk)*.42;'
+      +'if(di>.01)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.27,.19,.10)*(.55+.75*gr.g),di);'
+      +'if(rk>.01){float r1=tri(rkT,vWP*.085,tw).b,r2=tri(rkT,vWP*.021+.4,tw).b;diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.085,.07,.05),vec3(.42,.34,.24),clamp(r1*.62+r2*.62-.08,0.,1.))*(.8+.35*g2),rk);}'
       +'if(vT>.01){float ty=vWP.y/2.4+sin(vWP.x*.021)*.7+sin(vWP.z*.017+2.)*.7;float w=fwidth(ty);float f=fract(ty);float id=floor(ty);'
       +'float cell=floor(vWP.x*.03+sin(id*2.3)*3.)+floor(vWP.z*.03+id*.7)*7.;float h=fract(sin(id*12.9+cell*4.7)*437.5);'
       +'float a=vT*(1.-smoothstep(.12,.45,w));float riser=smoothstep(.70,.76,f)*(1.-smoothstep(.96,1.,f));'
@@ -7400,6 +7411,7 @@ function autoQuality(){
   quality.last=fps;quality.level++;
   if(quality.level>=QLEVELS.length){quality.done=true;return;}
   PR=Math.min(PR,QLEVELS[quality.level]);renderer.setPixelRatio(PR);
+  if(quality.level===2)PLAIN.value=1;
   if(quality.level===3)sun.castShadow=false;
 }
 
