@@ -1,7 +1,7 @@
 // The sky: golden hour is orange low down and purple-blue above, noon is blue, nights are dark, and a day still lasts 30 minutes. node tests/sky.js
 const H=require('./h.js');let bad=0;const ok=(c,l)=>{console.log(c?'ok  ':'FAIL',l);if(!c)bad++};
 (async()=>{const g=await H.open({w:640,h:360}),ev=(f,a)=>g.p.evaluate(f,a);g.p.on('console',m=>{if(/shader|WebGLProgram/i.test(m.text()))ok(false,m.text().slice(0,300))});
-await ev(()=>__g.startScene(5));await g.p.waitForFunction("__g.state.mode==='playing'");
+await ev(()=>__g.startScene(5,{on:true}));await g.p.waitForFunction("__g.state.mode==='playing'");
 await ev(()=>{const s=__g.state;s.opening=0;s.mission.wait=1e9;s.mission.talk=null;step(1);window.look=(h,el,back)=>{__g.setHour(h);const T=__e('THREE'),R=__g.renderer,K=new T.PerspectiveCamera(4,1,.1,1500),v=__e('SUN_SKY'),a=Math.atan2(v.x,v.z)+(back?Math.PI:0),sc=new T.Scene(),sk=__e('sky'),was=sk.parent,b=new Uint8Array(4),rt=new T.WebGLRenderTarget(8,8);sc.add(sk);K.lookAt(Math.sin(a)*Math.cos(el),Math.sin(el),Math.cos(a)*Math.cos(el));R.setRenderTarget(rt);R.render(sc,K);R.readRenderTargetPixels(rt,4,4,1,1,b);R.setRenderTarget(null);was.add(sk);return [b[0],b[1],b[2]]}});
 let a=await ev(()=>look(18.1,.05)),b=await ev(()=>look(18.1,.95));ok(a[0]>200&&a[0]>a[2]*1.6,'orange horizon at sunset '+a);ok(b[2]>b[0]*1.3&&b[0]>b[1]*.85,'purple-blue above '+b);
 a=await ev(()=>look(12,.8));ok(a[2]>a[0]*1.6&&a[2]>150,'blue at noon '+a);a=await ev(()=>look(23,.6));ok(a[0]+a[1]+a[2]<200,'dark at night '+a);

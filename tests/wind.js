@@ -1,7 +1,7 @@
 // Wind: grass, tree tops and flags move, rocks and trunks do not, and no grass grows on roads, in houses or in water. node tests/wind.js
 const H=require('./h.js');let bad=0;const ok=(c,l)=>{console.log(c?'ok  ':'FAIL',l);if(!c)bad++};
 (async()=>{const g=await H.open({w:640,h:360}),ev=(f,a)=>g.p.evaluate(f,a);g.p.on('console',m=>{if(/shader|WebGLProgram/i.test(m.text()))ok(false,m.text().slice(0,300))});
-await ev(()=>__g.startScene(5));await g.p.waitForFunction("__g.state.mode==='playing'");
+await ev(()=>__g.startScene(5,{on:true}));await g.p.waitForFunction("__g.state.mode==='playing'");
 await ev(()=>{window.moves=(geo,mat)=>{ /* one plant alone in front of the camera, drawn at several moments */
  const T=__e('THREE'),sc=new T.Scene(),im=new T.InstancedMesh(geo,mat,1),R=__g.renderer,rt=new T.WebGLRenderTarget(200,200),out=[],M=new T.Matrix4().setPosition(5000,0,5000);im.setMatrixAt(0,M);im.setColorAt(0,new T.Color(1,1,1));im.frustumCulled=false;sc.add(im);sc.add(new T.AmbientLight(0xffffff,3));sc.background=new T.Color(0);geo.computeBoundingBox();const h=geo.boundingBox.max.y,K=new T.OrthographicCamera(-h/2,h/2,h/2,-h/2,.1,100);K.position.set(5020,h/2,5020);K.lookAt(5000,h/2,5000);const u=__e('uTime'),t=u.value;
  for(let k=0;k<5;k++){u.value=10+k*.7;R.setRenderTarget(rt);R.render(sc,K);const b=new Uint8Array(160000);R.readRenderTargetPixels(rt,0,0,200,200,b);out.push(b)}R.setRenderTarget(null);u.value=t;

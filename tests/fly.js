@@ -1,6 +1,6 @@
 // Paragliding: run off the hill, climb in rising air, land on the ring, splash in the lake, call the horse. node tests/fly.js
 const H=require('./h.js');let bad=0;const ok=(c,l)=>{console.log(c?'ok  ':'FAIL',l);if(!c)bad++};
-(async()=>{const g=await H.open({w:1280,h:720}),ev=(f,a)=>g.p.evaluate(f,a);await ev(()=>__g.startScene(5));await g.p.waitForFunction("__g.state.mode==='playing'");
+(async()=>{const g=await H.open({w:1280,h:720}),ev=(f,a)=>g.p.evaluate(f,a);await ev(()=>__g.startScene(5,{on:true}));await g.p.waitForFunction("__g.state.mode==='playing'");
 await ev(()=>{const g=__g;g.setHour(11);g.state.mission.wait=1e9;document.getElementById('banner').style.display='none';
  window.wing=async()=>{const s=g.state,v=g.PARK.find(v=>v.kind==='wing');s.veh=null;s.fly=null;await goTo(v.x,v.y-2.5,180);s.mounted=false;s.horseSpot={s:s.s+12,dx:s.dx+3,rel:0};step(5);return v};
  window.keys=o=>{for(const k in g.input)if(typeof g.input[k]==='boolean')g.input[k]=!!o[k]};

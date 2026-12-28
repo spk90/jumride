@@ -141,11 +141,27 @@
     background:radial-gradient(ellipse 90% 62% at 50% 38%,rgba(255,166,88,0) 46%,rgba(255,140,70,.07) 80%,rgba(120,50,60,.17) 100%)}
   body:not(.sunset) #sunsetGlow{opacity:0!important}
   body.sunset #hearts,body.sunset #minimap{display:none}
+  #sunsetStart{touch-action:none;cursor:grab}
+  #sunsetStart .card{cursor:default;touch-action:auto}
+  #whoHead{display:flex;align-items:center;gap:10px;margin:4px 0 6px}
+  #whoHead small{display:block;font-size:15px;font-weight:600;color:#ffd9a6;margin-top:3px}
+  #whoPrev,#whoNext{width:44px;height:44px;border-radius:50%;border:1.5px solid rgba(255,214,160,.5);background:rgba(255,240,220,.10);color:#fff3e0;font-size:26px;line-height:1;cursor:pointer;font-family:inherit;padding:0 0 4px}
+  #sunsetStart #whoLine{margin:0 0 4px}
+  #sunsetStart #whoPerk{margin:0 0 12px;color:#ffd27a;font-weight:700}
+  #whoList{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:12px}
+  #whoList button{min-height:40px;border-radius:12px;border:1.5px solid rgba(255,214,160,.28);background:rgba(255,240,220,.08);color:#fbeedd;font:700 13.5px/1.15 inherit;font-family:inherit;cursor:pointer;padding:4px 6px}
+  #whoList button.on{background:linear-gradient(135deg,#ffc24a,#f0803a);color:#2a140c;border-color:transparent}
+  #whoTint{display:flex;gap:10px;margin-bottom:14px}
+  #whoTint button{width:32px;height:32px;border-radius:50%;border:2px solid rgba(255,255,255,.45);cursor:pointer;padding:0}
+  #whoTint button.on{box-shadow:0 0 0 3px #ffc24a;border-color:#fff}
+  #whoGo{display:flex;flex-wrap:wrap;gap:8px}
+  #whoGo .primary{margin:0;flex:1 1 44%}
+  #sunsetRideBtn{order:-1}
   #sunsetStart{z-index:15;align-items:flex-end;justify-content:flex-start;
     padding:18px;padding-bottom:calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   #sunsetStart .card{text-align:left;max-width:440px;background:rgba(38,20,26,.62);border-color:rgba(255,205,150,.28)}
   #sunsetStart .route{color:#ffc98a}
-  #sunsetStart h1{font-size:clamp(30px,5.4vw,44px)}
+  #sunsetStart h1{font-size:clamp(26px,4vw,38px);margin:0;flex:1;line-height:1.1}
   #sunsetStart p{color:#f6e8d8}
   #sunsetStart .hint{font-size:12.5px;color:#f0d9bc;opacity:.92;margin:10px 0 0}
   #fps{position:fixed;right:12px;top:calc(10px + env(safe-area-inset-top,0px));
@@ -213,12 +229,15 @@
     background:linear-gradient(135deg,#f4c542,#e8873a);color:#241703;
     font-size:17px;font-weight:850;box-shadow:0 10px 30px rgba(0,0,0,.45)}
   #mountBtn:active{transform:translateX(-50%) scale(.97)}
+  @media (max-width:760px) and (orientation:portrait){body.touch #mountBtn,body.touch #momoBtn{left:auto;right:12px;transform:none;min-height:48px;padding:0 20px;font-size:16px;max-width:58vw;bottom:calc(136px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}body.touch #hud:not(.hidden) ~ #fps{right:auto;left:12px;bottom:calc(172px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}}
   #backSunsetBtn{align-self:flex-start;pointer-events:auto;cursor:pointer;font-family:inherit;
     color:#ffe9c4;background:rgba(58,32,24,.78);border:1.5px solid rgba(255,201,138,.55);
     border-radius:999px;padding:8px 16px;font-size:13.5px;font-weight:800}
   @media (max-width:760px){
     #sunsetStart{padding:12px;padding-bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
-    #sunsetStart .card{max-width:none;padding:16px 18px}
+    #sunsetStart .card{max-width:none;padding:12px 14px}
+    #whoLine{display:none}
+    #whoTint{margin-bottom:10px}
     #sunsetStart .hint{display:none}
     #hud:not(.hidden) ~ #fps{top:auto;bottom:calc(148px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   }
@@ -535,16 +554,21 @@
 
 <div class="overlay" id="sunsetStart">
   <div class="card">
-    <div class="route">Trekking in Nepal</div>
-    <h1>Pokhara</h1>
-    <p>A lake, a hill, and the Annapurnas behind them. Ride, walk or row, and follow the story when you feel like it.</p>
-    <button class="primary hidden" id="continueBtn">Continue</button>
-    <button class="primary" id="sunsetRideBtn">Start riding</button>
-    <button class="primary ghost" id="friendBtn2">Ride with a friend</button>
-    <button class="primary ghost" id="startMapBtn">Choose where to start</button>
-    <button class="primary ghost old" id="sunsetOnlyBtn">Sunset ride only</button>
-    <button class="primary ghost old" id="sunsetMenuBtn">All rides &amp; chapters</button>
-    <p class="hint">W / ↑ walk or ride · ← → turn · S back · E gets on and off · Shift run or gallop · Space jump · Drag to look · V first person · M map · N namaste · C photo · U sound · F frame rate</p>
+    <div class="route">Choose who you are</div>
+    <div id="whoHead"><button type="button" id="whoPrev" aria-label="Previous character">‹</button><h1><span id="whoName">Trekker</span><small id="whoNe" lang="ne"></small></h1><button type="button" id="whoNext" aria-label="Next character">›</button></div>
+    <p id="whoLine"></p>
+    <p id="whoPerk"></p>
+    <div id="whoList"></div>
+    <div id="whoTint" aria-label="Colour"></div>
+    <div id="whoGo">
+      <button class="primary" id="sunsetRideBtn">Start</button>
+      <button class="primary hidden" id="continueBtn">Continue</button>
+      <button class="primary ghost" id="friendBtn2">With a friend</button>
+      <button class="primary ghost" id="startMapBtn">Start somewhere else</button>
+      <button class="primary ghost old" id="sunsetOnlyBtn">Sunset ride only</button>
+      <button class="primary ghost old" id="sunsetMenuBtn">All rides &amp; chapters</button>
+    </div>
+    <p class="hint">W walk · A D turn · S back · Shift run, keep it held to sprint · E on and off the horse · Space jump · Drag to look · V first person · M map · N namaste</p>
   </div>
 </div>
 <a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
@@ -553,6 +577,7 @@
 <script>window.MAPS={};function MAP(name,data){MAPS[name]=data;}</script>
 <script src="js/three.js"></script>
 <script>COVER.step("engine")</script>
+<script src="js/hero.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

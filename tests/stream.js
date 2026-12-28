@@ -1,7 +1,7 @@
 // Long rides across the map. Every frame is simulated at 60 a second; reports how long the tile work takes in a frame,
 // whether ground or houses were ever missing close to the player, and whether far tiles were let go.
 const H=require('./h.js');
-(async()=>{const g=await H.open({});await g.p.evaluate(()=>__g.startScene(5));let bad=0;
+(async()=>{const g=await H.open({});await g.p.evaluate(()=>__g.startScene(5,{on:true}));let bad=0;
 for(const [name,x0,y0,x,y] of [['Lakeside to the Peace Pagoda',-60,-250,-1200,-1000],['Lakeside to Sarangkot',-60,300,-870,3812],['along the lake to Pame',-22,1267,-3000,2650]]){
  const r=await g.p.evaluate(async([x0,y0,x,y])=>{const g=__g,s=g.state,S=g.CITY_S0;s.mission.on=false;__e('setGoal')(x,y,3);const n=g.nearestStreet(x0,y0);await goTo(n.x,n.y,0);s.mounted=true;const q=g.CITY.nodes[g.CITY.goal];
   const total=g.routeFrom(s.dx,s.s-S,1e9).left;let ms=[],cull=[],miss=0,missG=0,t=0,stuck=0,st=0,maxT=0;const run=__e('runTileJobs'),up=__e('updatePlaying'),near=__e('tileDist');const tl=g.CITY.tl;const w0=performance.now();

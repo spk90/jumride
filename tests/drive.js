@@ -1,6 +1,6 @@
 // Boats, the car and the motorbike: row to Tal Barahi and back, drive on roads, get out where you like. node tests/drive.js
 const H=require('./h.js');let bad=0;const ok=(c,l)=>{console.log(c?'ok  ':'FAIL',l);if(!c)bad++};
-(async()=>{const g=await H.open({w:1280,h:720}),ev=(f,a)=>g.p.evaluate(f,a);await ev(()=>__g.startScene(5));await g.p.waitForFunction("__g.state.mode==='playing'");
+(async()=>{const g=await H.open({w:1280,h:720}),ev=(f,a)=>g.p.evaluate(f,a);await ev(()=>__g.startScene(5,{on:true}));await g.p.waitForFunction("__g.state.mode==='playing'");
 ok(await ev(()=>__e('PARK').filter(v=>v.kind==='car').length)===2,'two parked cars');
 await ev(async()=>{const g=__g;g.setHour(8);g.state.mission.wait=1e9;document.getElementById('banner').style.display='none';
  window.steer=(x,y,max,near,fast)=>{const g=__g,s=g.state,i=g.input;let k=0;for(;k<max*60;k++){const dx=x-s.dx,dy=y-(s.s-g.CITY_S0),d=Math.hypot(dx,dy);if(d<near)break;let h=Math.atan2(dx,dy)-s.rel;h=Math.atan2(Math.sin(h),Math.cos(h));i.right=h>.05;i.left=h<-.05;i.forward=Math.abs(h)<.8;i.gallopKey=!!fast;step(1,k%30===0)}i.left=i.right=i.forward=i.gallopKey=false;return {t:k/60|0,x:s.dx|0,y:(s.s-g.CITY_S0)|0,v:+s.speed.toFixed(1),d:Math.hypot(x-s.dx,y-(s.s-g.CITY_S0))|0}}});
