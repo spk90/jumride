@@ -1326,31 +1326,34 @@ function gridTiles(a,kinds,nx,ny,x0,y0,g,q,T,skip,mat){
   }
 }
 /* high ground close up: the grain is laid on from three sides, so cliffs do not smear, and the snow has a real edge */
+/* snB: the real height of this map's zero, so the snow line is at 4,510 m on every map */
+var SNOW_BASE={value:3500};
 var CRAG_V='varying vec3 vWP;varying vec3 vWN;\n',CRAG_V2='#include <begin_vertex>\nvWP=position;vWN=normal;';
 function cragMap(snowy){return 'vec3 cn=abs(normalize(vWN));vec3 cw=cn*cn*cn*cn;cw/=cw.x+cw.y+cw.z;'
   +'vec3 g1=texture2D(map,vWP.zy*vec2(.017,.034)).rgb*cw.x+texture2D(map,vWP.xz*.03).rgb*cw.y+texture2D(map,vWP.xy*vec2(.017,.034)).rgb*cw.z;'
   +'float g2=texture2D(map,vWP.xz*.0041+vWP.y*.003).g;float steep=1.-smoothstep(.55,.86,cn.y);'
   +'float ck=smoothstep(.30,.52,g1.g/(g2+.25));vec3 dt=mix(vec3(.72+.5*g1.g),vec3(.42+.75*ck),steep);diffuseColor.rgb*=dt*(.78+.45*g2);'
   +'float led=sin((vWP.y+g2*46.)*.34)*.5+.5;diffuseColor.rgb*=1.-steep*.2*led*led;'
-  +(snowy?'float sn=min((vWP.y-1010.)/560.,1.05+(vWP.y-1400.)*.00022)+(g2-.62)*2.6+(g1.g-.6)*1.1+(cn.y-.8)*3.;diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.80,.86,.97),vec3(.95,.95,.98),smoothstep(.35,.8,g2+.35*(g1.g-.5))),smoothstep(.0,.16,sn));':'');}
+  +(snowy?'float sn=min((vWP.y+snB-4510.)/560.,1.05+(vWP.y+snB-4900.)*.00022)+(g2-.62)*2.6+(g1.g-.6)*1.1+(cn.y-.8)*3.;diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.80,.86,.97),vec3(.95,.95,.98),smoothstep(.35,.8,g2+.35*(g1.g-.5))),smoothstep(.0,.16,sn));':'');}
 function cragMaterial(snowy){
   var m=new THREE.MeshLambertMaterial({vertexColors:true,map:grainTex});
   m.onBeforeCompile=function(s){s.vertexShader=CRAG_V+s.vertexShader.replace('#include <begin_vertex>',CRAG_V2);
-    s.fragmentShader=CRAG_V+s.fragmentShader.replace('#include <map_fragment>','').replace('#include <color_fragment>','#include <color_fragment>\n'+cragMap(snowy));};
+    s.uniforms.snB=SNOW_BASE;s.fragmentShader=CRAG_V+'uniform float snB;\n'+s.fragmentShader.replace('#include <map_fragment>','').replace('#include <color_fragment>','#include <color_fragment>\n'+cragMap(snowy));};
   return m;
 }
 function peakMaterial(){ /* real peaks: first light catches the summits while the valley is still dark */
   var m=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true,map:grainTex});
   m.onBeforeCompile=function(s){s.uniforms.rs=DAYN.rs;s.uniforms.line=DAYN.line;s.uniforms.warm=DAYN.warm;s.uniforms.gold=DAY.snowLit;
     s.vertexShader=CRAG_V+s.vertexShader.replace('#include <begin_vertex>',CRAG_V2);
-    s.fragmentShader=CRAG_V+'uniform vec3 rs;uniform float line;uniform float warm;uniform vec3 gold;\n'+s.fragmentShader.replace('#include <map_fragment>','').replace('#include <color_fragment>','#include <color_fragment>\n'+cragMap(true)).replace('#include <opaque_fragment>',
-      'float ly=line*4200.+300.;float up=smoothstep(ly-250.,ly+350.,vWP.y);vec3 wn=normalize(cross(dFdx(vWP),dFdy(vWP)));float gl=max(dot(wn,rs),0.);'
+    s.uniforms.snB=SNOW_BASE;s.fragmentShader=CRAG_V+'uniform float snB;uniform vec3 rs;uniform float line;uniform float warm;uniform vec3 gold;\n'+s.fragmentShader.replace('#include <map_fragment>','').replace('#include <color_fragment>','#include <color_fragment>\n'+cragMap(true)).replace('#include <opaque_fragment>',
+      'float ly=line*4200.+3800.-snB;float up=smoothstep(ly-250.,ly+350.,vWP.y);vec3 wn=normalize(cross(dFdx(vWP),dFdy(vWP)));float gl=max(dot(wn,rs),0.);'
       +'outgoingLight=mix(outgoingLight,diffuseColor.rgb*pow(gold,vec3(2.4))*(.3+.95*gl),up*warm*.92*smoothstep(0.,.4,gl));\n#include <opaque_fragment>');};
   return m;
 }
 function buildCityGround(){
   var C=loadCity(),D=CITY_DATA;if(!grainTex)grainTex=noiseTexture(256,150,300,true,8);
   var m=new THREE.MeshLambertMaterial({vertexColors:true,map:grainTex}),x1=D.x0+D.g*(D.nx-1),y1=D.y0+D.g*(D.ny-1);
+  SNOW_BASE.value=D.base||ZONE.base||0;
   if(D.valley)m=fieldMaterial();else if(D.alpine)m=cragMaterial(true);
   if(D.tile){startTiles();buildMid();gridTiles(C.ch,C.ck,D.cnx,D.cny,D.cx0,D.cy0,D.cg,D.cq,40,function(x,y){return x>=D.x0&&x<x1&&y>=D.y0&&y<y1;},m);buildFar();return;}
   gridTiles(C.h,C.k,D.nx,D.ny,D.x0,D.y0,D.g,D.q||50,D.alpine?50:34,null,m);
