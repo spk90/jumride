@@ -776,6 +776,29 @@ function bananaGeo(){
   o.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));o.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
   o.setAttribute('color',new THREE.Float32BufferAttribute(col,3));return o;
 }
+function pineGeo(){ /* a chir pine: a tall bare trunk, open tufts on top */
+  var tr=new THREE.CylinderGeometry(0.09,0.22,6.2,6),c=new THREE.ConeGeometry(1,1,7);
+  return partGeo([[tr,0x6b4a34,0,3,0,1,1,1],[c,0x3f6338,0.1,3.6,0,1.75,1.5,1.7,1],[c,0x4a7040,-0.12,4.7,0.1,1.5,1.5,1.45,1],[c,0x3f6338,0.08,5.8,-0.05,1.15,1.5,1.15,1],[c,0x557c47,0,6.9,0,0.72,1.5,0.72,1]]);
+}
+function shrubGeo(){var i=new THREE.IcosahedronGeometry(1,0);return partGeo([[i,0x4f7038,0,0.35,0,0.75,0.55,0.7,1],[i,0x608444,0.5,0.28,0.25,0.5,0.42,0.5,1],[i,0x466531,-0.42,0.25,-0.2,0.45,0.4,0.5,1]]);}
+function mastGeo(){ /* a tall pole with one long row of prayer flags down its side, in the five colours */
+  var C=new THREE.CylinderGeometry(0.5,0.5,1,6),B=new THREE.BoxGeometry(1,1,1),q=[[C,0x6b4a2c,0,3.4,0,0.11,6.8,0.11],[new THREE.SphereGeometry(0.13,8,6),0xe2ab3c,0,6.86,0,1,1,1],[new THREE.IcosahedronGeometry(1,0),0x8d857d,0,0.08,0,0.6,0.3,0.55,1]],i;
+  for(i=0;i<10;i++)q.push([B,FLAG_COLORS[i%5],0.36,6.35-i*0.44,0,0.6,0.42,0.025]);return partGeo(q);
+}
+/* Poisson disk sampling: points in a square that are never closer than r, and never in rows.
+   It throws darts and keeps the ones with room around them; a grid makes that check quick. */
+function poisson(size,r,rnd){
+  var g=r/1.4143,n=Math.ceil(size/g),cell=new Int32Array(n*n).fill(-1),o=[],k,i,j,tries=Math.ceil(size*size/(r*r)*5);
+  for(k=0;k<tries;k++){var x=rnd()*size,y=rnd()*size,ci=Math.floor(x/g),cj=Math.floor(y/g),ok=cell[cj*n+ci]<0;
+    for(j=Math.max(0,cj-2);ok&&j<=Math.min(n-1,cj+2);j++)for(i=Math.max(0,ci-2);i<=Math.min(n-1,ci+2);i++){var q=cell[j*n+i];if(q>=0&&(o[q][0]-x)*(o[q][0]-x)+(o[q][1]-y)*(o[q][1]-y)<r*r){ok=false;break;}}
+    if(ok){cell[cj*n+ci]=o.length;o.push([x,y]);}}
+  return o;
+}
+function spaced(o,x,y,r){ /* the same rule for points that come one at a time; o remembers them */
+  var i=Math.floor(x/r),j=Math.floor(y/r),a,b,k;for(a=-1;a<2;a++)for(b=-1;b<2;b++){k=o[(i+a)+','+(j+b)];if(k&&k.some(function(q){return Math.hypot(q[0]-x,q[1]-y)<r;}))return false;}
+  k=i+','+j;(o[k]=o[k]||[]).push([x,y]);return true;
+}
+function pineLand(x,y,h){return h>70&&vnoise(x*0.007+31,y*0.007)+clamp((h-70)/1000,0,0.4)>0.6;}   /* pines keep together, more of them higher up */
 function bladesGeo(n,h,spread,c0,c1){
   var pos=[],nor=[],col=[],r=mulberry32(5),a=new THREE.Color(c0),b=new THREE.Color(c1);
   for(var i=0;i<n;i++){
@@ -1041,6 +1064,7 @@ function setSunFor(ch){
 /* the lake mirrors the hills, the snow peaks and the sky: a second, small picture taken from under the water.
    Only what carries layer 1 is in it. It is renewed every second frame, and not at all when the frame rate is low. */
 var MIRROR={cam:null,rt:null,m:new THREE.Matrix4(),on:{value:0},n:0,busy:false};
+function mirroredIf(yes,o){return yes?mirrored(o):o;}
 function mirrored(o){o.traverse(function(q){q.layers.enable(1);});return o;}
 function mirrorFrame(r,sc,cam){
   var M=MIRROR;if(M.busy||cam===M.cam||cam.position.y<LAKE_Y+0.05)return;
@@ -1616,7 +1640,7 @@ function startTiles(){ /* once for every new scene */
     road:closeUp(new THREE.MeshLambertMaterial({map:roadTexture(),polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-6}),0,0.8),
     tar:closeUp(new THREE.MeshLambertMaterial({map:roadTexture(true),polygonOffset:true,polygonOffsetFactor:-1.5,polygonOffsetUnits:-4}),0,0.8),walk:new THREE.MeshLambertMaterial({map:walkTexture()}),bits:new THREE.MeshLambertMaterial({vertexColors:true}),bitsG:streetBits(),
     lane:closeUp(new THREE.MeshLambertMaterial({vertexColors:true,map:grainTex,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-3}),0,1.3),
-    tree:new THREE.MeshLambertMaterial({vertexColors:true}),treeG:broadleafGeo(),
+    tree:new THREE.MeshLambertMaterial({vertexColors:true}),treeG:broadleafGeo(),pineG:pineGeo(),wildG:[rockGeo(),shrubGeo(),mastGeo()],pineC:partGeo([[new THREE.ConeGeometry(1,1,6),0x46693c,0,4.9,0,1.7,4.6,1.7,1]]),
     crown:hideNear(new THREE.MeshLambertMaterial({vertexColors:true}),105,125),crownG:partGeo([[ico,0x55783a,0,3.1,0,1.7,1.45,1.7,1]])};
 }
 var farHouseMat=null;
@@ -1779,20 +1803,33 @@ function* detailTile(t){
   var tr=t.trees.filter(function(q){return Math.hypot(q[0]-CITY_START[0],q[1]-CITY_START[1]-12)>26&&Math.hypot(q[0]-firstSpot()[0]-6,q[1]-firstSpot()[1]-4)>21&&!C.taken.some(function(k){return Math.hypot(k[0]-q[0],k[1]-CITY_S0-q[1])<k[2]+1.5;});});
   t.cols=tr.map(function(q){return {s:q[1]+CITY_S0,dx:q[0],r:0.4};});yield;
   if(tr.length){
-    var d=new THREE.Object3D(),c=new THREE.Color(),seg={},cr=mirrored(new THREE.InstancedMesh(TM.crownG,TM.crown,tr.length)),tints=[0xffffff,0xf4ecc0,0xe2f0c8];
-    for(i=0;i<tr.length;i++){var a=tr[i],y=cityY(a[0],a[1])+0.07,k=Math.floor((a[0]-t.x)/100)+4*Math.floor((a[1]-t.y)/100),wood=y>12?1.15:1,sc=(0.95+r()*0.65)*wood,sy=sc*(0.88+r()*0.26),ro=r()*6.28;
+    var d=new THREE.Object3D(),c=new THREE.Color(),seg={},far=[[],[]],tints=[0xffffff,0xf4ecc0,0xe2f0c8];
+    for(i=0;i<tr.length;i++){var a=tr[i],y=cityY(a[0],a[1])+0.07,k=Math.floor((a[0]-t.x)/100)+4*Math.floor((a[1]-t.y)/100),wood=y>12?1.15:1,pine=pineLand(a[0],a[1],y)?1:0,sc=(0.95+r()*0.65)*wood,sy=sc*(0.88+r()*0.26),ro=r()*6.28;
       c.setHex(tints[Math.floor(r()*3)]).multiplyScalar(0.85+r()*0.27);
-      d.position.set(a[0],y,-(a[1]+CITY_S0));d.rotation.set(0,ro,0);d.scale.setScalar(sc);d.updateMatrix();cr.setMatrixAt(i,d.matrix);cr.setColorAt(i,c);
+      d.position.set(a[0],y,-(a[1]+CITY_S0));d.rotation.set(0,ro,0);d.scale.setScalar(sc);d.updateMatrix();far[pine].push([d.matrix.clone(),c.clone()]);k+=pine*16;
       d.position.y-=0.1*sc;d.scale.set(sc,sy,sc);d.updateMatrix();(seg[k]=seg[k]||[]).push([d.matrix.clone(),c.clone()]);
       if(i%120===119)yield;}
-    cr.computeBoundingSphere();g.add(cr);yield;
-    for(var key in seg){var im=mirrored(new THREE.InstancedMesh(TM.treeG,TM.tree,seg[key].length));seg[key].forEach(function(z,i){im.setMatrixAt(i,z[0]);im.setColorAt(i,z[1]);});im.castShadow=im.receiveShadow=true;im.computeBoundingSphere();im.visible=false;g.add(im);
-      t.segs.push({m:im,x:t.x+(key%4+0.5)*100,s:t.y+(Math.floor(key/4)+0.5)*100+CITY_S0,far:125,shadow:true});}
+    far.forEach(function(q,p){if(!q.length)return;var cr=mirrored(new THREE.InstancedMesh(p?TM.pineC:TM.crownG,TM.crown,q.length));q.forEach(function(z,i){cr.setMatrixAt(i,z[0]);cr.setColorAt(i,z[1]);});cr.computeBoundingSphere();g.add(cr);});yield;
+    for(var key in seg){var im=mirrored(new THREE.InstancedMesh(key>15?TM.pineG:TM.treeG,TM.tree,seg[key].length));seg[key].forEach(function(z,i){im.setMatrixAt(i,z[0]);im.setColorAt(i,z[1]);});im.castShadow=im.receiveShadow=true;im.computeBoundingSphere();im.visible=false;g.add(im);
+      t.segs.push({m:im,x:t.x+(key%4+0.5)*100,s:t.y+(Math.floor(key%16/4)+0.5)*100+CITY_S0,far:125,shadow:true});}
     yield;
   }
+  /* wild things on open ground: rocks and shrubs, and now and then a flag pole on a height. Same land for everyone: the dice start from the tile */
+  var wr=mulberry32((t.i*73856093^t.j*19349663)>>>0),W=[{},{},{}],wd=new THREE.Object3D(),wc=new THREE.Color(),T2=CITY_DATA.tile,room=function(x,y,r){return cityFree(x,y,r)&&nearestStreet(x,y).d>nearestStreet(x,y).g[2]+r+0.8&&!C.taken.some(function(k){return Math.hypot(k[0]-x,k[1]-CITY_S0-y)<k[2]+r;})&&!tr.some(function(q){return Math.abs(q[0]-x)<1.6+r&&Math.abs(q[1]-y)<1.6+r;});};
+  function wild(kind,x,y,sc,sy,tint){var h=cityY(x,y),key=Math.floor((x-t.x)/100)+4*Math.floor((y-t.y)/100);wd.position.set(x,h,-(y+CITY_S0));wd.rotation.set(0,wr()*6.28,0);wd.scale.set(sc,sy,sc);wd.updateMatrix();(W[kind][key]=W[kind][key]||[]).push([wd.matrix.clone(),wc.setHex(0xffffff).multiplyScalar(tint).clone()]);}
+  var spots=poisson(T2,15,wr);
+  for(i=0;i<spots.length;i++){if(i%30===29)yield;var wx=t.x+spots[i][0],wy=t.y+spots[i][1],wh=cityY(wx,wy),kd=kindAt(wx,wy),dice=wr();
+    if(wh<1.2||kd===1||kd===4&&dice>0.12)continue;var steep=Math.abs(cityY(wx+3,wy)-cityY(wx-3,wy))+Math.abs(cityY(wx,wy+3)-cityY(wx,wy-3)),rocky=0.16+Math.min(0.5,steep*0.11);
+    if(dice<rocky*(wh>25?1:0.35)){var rs=0.35+wr()*wr()*1.5;if(!room(wx,wy,rs))continue;wild(0,wx,wy,rs,rs*(0.8+wr()*0.5),0.85+wr()*0.25);if(rs>0.6)t.cols.push({s:wy+CITY_S0,dx:wx,r:rs*0.85});}
+    else if(dice<0.72){var ss=0.8+wr()*0.9;if(room(wx,wy,0.7))wild(1,wx,wy,ss,ss*(0.8+wr()*0.4),0.85+wr()*0.3);}}
+  yield;spots=poisson(T2,120,wr);
+  for(i=0;i<spots.length;i++){wx=t.x+spots[i][0];wy=t.y+spots[i][1];wh=cityY(wx,wy);if(wh<60||wh<(cityY(wx+30,wy)+cityY(wx-30,wy)+cityY(wx,wy+30)+cityY(wx,wy-30))/4+0.6||!room(wx,wy,1.2))continue;   /* only where the land stands higher than around it */
+    wild(2,wx,wy,1,0.9+wr()*0.3,1);t.cols.push({s:wy+CITY_S0,dx:wx,r:0.3});}
+  yield;W.forEach(function(w,kind){for(var key in w){var im=mirroredIf(kind===2,new THREE.InstancedMesh(TM.wildG[kind],TM.tree,w[key].length));w[key].forEach(function(z,i){im.setMatrixAt(i,z[0]);im.setColorAt(i,z[1]);});im.castShadow=im.receiveShadow=true;im.computeBoundingSphere();im.visible=false;g.add(im);
+    t.segs.push({m:im,x:t.x+(key%4+0.5)*100,s:t.y+(Math.floor(key/4)+0.5)*100+CITY_S0,far:kind===2?260:95,shadow:true});}});yield;
   world.add(g);t.detail=g;t.hm=hm;t.fm=fm;cullTile(t);
 }
-function dropDetail(t){if(!t.detail)return;t.detail.traverse(function(o){if(o.isInstancedMesh)o.dispose();if(o.geometry&&TM.bitsG.indexOf(o.geometry)<0&&o.geometry!==TM.treeG&&o.geometry!==TM.crownG)o.geometry.dispose();});world.remove(t.detail);t.detail=null;t.segs=[];t.cols=[];t.hm=t.fm=null;}
+function dropDetail(t){if(!t.detail)return;t.detail.traverse(function(o){if(o.isInstancedMesh)o.dispose();if(o.geometry&&TM.bitsG.indexOf(o.geometry)<0&&o.geometry!==TM.treeG&&o.geometry!==TM.crownG&&o.geometry!==TM.pineG&&o.geometry!==TM.pineC&&TM.wildG.indexOf(o.geometry)<0)o.geometry.dispose();});world.remove(t.detail);t.detail=null;t.segs=[];t.cols=[];t.hm=t.fm=null;}
 function dropGround(t){if(!t.ground)return;if(t.ground.geometry){t.ground.geometry.dispose();world.remove(t.ground);}t.ground=null;groundChanged(t);}
 /* ---- a few times a second: what should be here, and what should not ---- */
 function cullTile(t){
@@ -2445,9 +2482,9 @@ function buildSanctuary(){
   q=putMain(null,16,-4.6,1.8);makeSign(q.s,q.dx,'Machhapuchhre Base Camp','3,700 m').rotation.y=-q.h;
   q=putMain(null,C.mainL-20,4.4,1.8);makeSign(q.s,q.dx,'Annapurna Base Camp','4,130 m').rotation.y=-q.h;
   buildSigns();buildPlace();buildSteps();buildFalls();wildStart();
-  var rocks=[],gr=[],big=[];
+  var rocks=[],gr=[],big=[],apart={};
   for(i=0;i<2600;i++){var on=mainAt(rand(0,C.mainL),0),x=on.dx+rand(-90,90),y=on.s-CITY_S0+rand(-90,90),ns=nearestStreet(x,y).d,r=rng();
-    if(ns<2.6||!cityFree(x,y,1.2)||nearHome(x,y,13)||Math.hypot(x-placeSpot(6,0)[0],y-placeSpot(6,0)[1])<9)continue;
+    if(ns<2.6||!spaced(apart,x,y,4.5)||!cityFree(x,y,1.2)||nearHome(x,y,13)||Math.hypot(x-placeSpot(6,0)[0],y-placeSpot(6,0)[1])<9)continue;
     if(r<0.2){rocks.push([y+CITY_S0,x]);if(ns<30)colliders.push({s:y+CITY_S0,dx:x,r:0.75});}else if(r<0.24&&ns>9){big.push([y+CITY_S0,x]);colliders.push({s:y+CITY_S0,dx:x,r:2.6});}else if(cityY(x,y)<620)gr.push([y+CITY_S0,x]);}
   plant(rockGeo(),rocks,0.45,1.1,[0xffffff,0xe8dfd4,0xcfcad2],true,0.1,150);
   plant(rockGeo(),big,2,3.6,[0xffffff,0xe8dfd4,0xcfcad2],true,0.15,330);

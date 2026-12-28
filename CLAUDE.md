@@ -68,7 +68,7 @@ A momo seller sends you to a grandfather who never reached base camp. He gives y
 
 Step 13 also holds: waterfalls, big hills, stone steps, wooden and stone homestays, trekkers, tourists and locals walking both ways, chickens; homestays as save points (rest, eat dal bhat, the game saves, you wake to a new view); snow that starts to fall near the top; danger from Himalayan black bears and snow leopards (tigers do not live up there).
 
-## What exists today (version 31)
+## What exists today (version 32)
 
 - Step 1, done: Pokhara is 6.4 by 6.4 km at true size, with 25,688 houses and 316 km of roads and paths: the whole of Fewa Lake, Damside, the Peace Pagoda, Khapaudi, Pame and Sarangkot. It is cut into 64 map files and loaded near the player only.
 - Step 2, done: the full 86 km line. In Pokhara the trail follows Lakeside road, Hallan Chowk and the road to Zero Kilometer. Then three real stretches on the way: Nayapul to Birethanti, the Jhinu bridge to Chhomrong, and the Sanctuary up to ABC. A travel card covers the gaps.
@@ -99,6 +99,8 @@ Step 13 also holds: waterfalls, big hills, stone steps, wooden and stone homesta
 - **Step 2, the road** (v29): `roadCurve` runs a centripetal Catmull-Rom curve through the mapped points (`r.c`), `levelRoads` smooths its height and levels the height grid under it at load (before houses are placed), `coverGround` lifts the road where ground would show through. `tests/map.js` can fail its first drawing-time check on a slow machine; `tests/voices.js` has a random crowd, so run it again before you believe one failure.
 - **Step 3, splat mapping** (v30): `fieldMaterial` mixes grass, dirt and rock by slope; `cragMap` adds snow by height. `tri()` maps a texture from three sides so nothing stretches. `closeTexture` holds grass (red), grit (green) and rock (blue). `PLAIN` turns the three-sided mapping off at quality level 2.
 - **Step 4, water** (v31): `mirrorFrame` draws a small second picture from under the lake every second frame (only objects with layer 1, see `mirrored()`); it stops at quality level 2 and the lake falls back to plain sky colours. `depthTexture` tells the shader how deep the lake is, for the see-through shore. The lake lies at height 0 (`LAKE_Y`); until v30 it was drawn 1.75 m too low.
+
+- **v32 scatter**: `poisson(size,r,rnd)` (points never closer than r, never in rows) places rocks, shrubs and prayer-flag poles per 400 m tile in `buildDetail`; the dice are seeded from the tile so everyone gets the same land. `room()` keeps them off roads, houses, water and trees. `pineLand(x,y,h)` decides which of the mapped trees are pines (above 70 m over the lake, more of them higher up). `spaced()` does the same spacing rule in the mountain scenes. Test: `tests/scatter.js`.
 
 ## How the code works
 
