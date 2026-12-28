@@ -3,8 +3,8 @@
 import requests,io,math,sys,os,numpy as np,concurrent.futures as cf
 from PIL import Image
 from scipy.ndimage import gaussian_filter,map_coordinates,median_filter
-OUT=sys.argv[1];LA,LO,EYE=28.2095,83.9575,805.;EX=1.8;Z=12;n=2**Z*256;kx=111320*math.cos(math.radians(LA));ky=110830
-D0,D1=4500.,88000.;A0,A1=-1.6,21.5       # metres; degrees above the horizon in the picture
+OUT=sys.argv[1];LA,LO,EYE=28.2095,83.9575,805.;EX=1.0;Z=12;n=2**Z*256;kx=111320*math.cos(math.radians(LA));ky=110830
+D0,D1=4500.,88000.;A0,A1=-1.6,13.4       # metres; degrees above the horizon in the picture
 def px(lon,lat):r=np.radians(lat);return (np.asarray(lon)+180)/360*n,(1-np.arcsinh(np.tan(r))/math.pi)/2*n
 x0,y1=px(LO-D1/kx-.03,LA-.5);x1,y0=px(LO+D1/kx+.03,LA+D1/ky+.03);tx=range(int(x0//256),int(x1//256)+1);ty=range(int(y0//256),int(y1//256)+1)
 C='/tmp/pano12.npy'
