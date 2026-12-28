@@ -260,13 +260,33 @@
   #fadeNote{position:fixed;left:0;right:0;top:46%;text-align:center;color:#fff3dd;font:700 clamp(24px,5vw,38px) system-ui,sans-serif;opacity:0;transition:opacity .4s;pointer-events:none;z-index:41}#fadeNote.on{opacity:1}
   #worldNote{position:absolute;transform:translate(-50%,-100%);background:rgba(40,34,46,.92);color:#fff;font-weight:700;padding:9px 14px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}#worldNote.on{opacity:1}
   #worldCredit{position:absolute;left:10px;bottom:max(6px,env(safe-area-inset-bottom));font:600 11px system-ui,sans-serif;color:#4a3d2c;background:rgba(255,252,242,.75);padding:3px 8px;border-radius:8px}
-  #loading{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:linear-gradient(#27406b,#d98a5a);color:#fff;font:600 17px system-ui,sans-serif;transition:opacity .6s}
-  #loading b{font-size:34px}#loading.off{opacity:0;pointer-events:none}
+  /* the loading screen: js/cover.js paints the picture; petals fall by CSS, so they keep falling while the world is built */
+  #loading{position:fixed;inset:0;z-index:90;background:#2b2a6e;color:#fff;font-family:inherit;transition:opacity .9s;overflow:hidden}
+  #loading.off{opacity:0;pointer-events:none}#loading.gone{display:none}
+  #cover{position:absolute;inset:0;width:100%;height:100%}
+  #petals i{position:absolute;top:-6%;border-radius:80% 20% 70% 30%;opacity:.92;will-change:transform;animation:fall linear infinite,turn ease-in-out infinite alternate}
+  @keyframes fall{from{transform:translate3d(0,-4vh,0)}to{transform:translate3d(-16vw,112vh,0)}}
+  @keyframes turn{from{rotate:-40deg;margin-left:-14px}to{rotate:150deg;margin-left:22px}}
+  #loadBox{position:absolute;left:50%;bottom:max(26px,calc(env(safe-area-inset-bottom) + 14px));transform:translateX(-50%);width:min(620px,88vw);text-align:center;text-shadow:0 2px 10px rgba(20,8,34,.7)}
+  #loadBox h2{margin:0;font-size:clamp(34px,6.4vw,64px);font-weight:900;letter-spacing:-.01em;line-height:1;color:#fff6e4}
+  #tipNe{margin:16px 0 0;font-size:clamp(16px,2.1vw,20px);font-weight:700;color:#ffd98a;min-height:1.4em}
+  #tipEn{margin:4px 0 14px;font-size:clamp(13px,1.6vw,15px);font-weight:500;color:#f3e6ee;min-height:1.4em}
+  #loadLamps{display:flex;justify-content:space-between;padding:0 2px 7px}
+  #loadLamps i{width:15px;height:7px;border-radius:0 0 9px 9px;background:#7a3520;position:relative}
+  #loadLamps i:after{content:'';position:absolute;left:4.5px;bottom:7px;width:6px;height:12px;border-radius:50% 50% 50% 50%/70% 70% 30% 30%;background:radial-gradient(at 50% 75%,#fff6c8,#ffb02e 60%,#ff7a1a);box-shadow:0 0 14px 5px rgba(255,160,60,.6);opacity:0;transform:scale(.2);transition:opacity .35s,transform .35s}
+  #loadLamps i.on:after{opacity:1;transform:none}
+  #loadBar{height:8px;border-radius:5px;background:rgba(255,240,220,.22);overflow:hidden}
+  #loadFill{height:100%;border-radius:5px;background:linear-gradient(90deg,#f0672e,#ffb52e 70%,#ffe08a);transform-origin:0 50%;transform:scaleX(0);transition:transform .35s}
+  #loadLine{display:flex;justify-content:space-between;margin-top:7px;font-size:13px;font-weight:600;color:#f7e9dc}#loadPct{font-variant-numeric:tabular-nums}
+  @media (prefers-reduced-motion:reduce){#petals{display:none}}
   body:not(.all) .old{display:none!important}
   .rideBtn[data-ride=vr],.rideBtn[data-ride=plane]{display:none} /* kept, not shown */
 </style>
 </head>
 <body>
+<div id="loading"><canvas id="cover"></canvas><div id="petals" aria-hidden="true"></div>
+  <div id="loadBox"><h2>Trekking in Nepal</h2><p id="tipNe" lang="ne"></p><p id="tipEn"></p><div id="loadLamps" aria-hidden="true"></div><div id="loadBar"><div id="loadFill"></div></div><div id="loadLine"><span id="loadWhat" aria-live="polite"></span><span id="loadPct">0%</span></div></div></div>
+<script src="js/cover.js"></script>
 <div id="scene"></div>
 <div id="vignette"></div>
 <div id="sunsetGlow"></div>
@@ -530,9 +550,9 @@
 <a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
 <div id="fps" title="Frames per second on this device — tap or press F to hide">-- fps</div>
 <div id="err"></div>
-<div id="loading"><b>Trekking in Nepal</b><span>Saddling the horse…</span></div>
 <script>window.MAPS={};function MAP(name,data){MAPS[name]=data;}</script>
 <script src="js/three.js"></script>
+<script>COVER.step("engine")</script>
 <script src="js/game.js"></script>
 </body>
 </html>

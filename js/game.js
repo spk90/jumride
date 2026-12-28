@@ -7652,21 +7652,30 @@ function frame(){
 }
 /* init: ONE scene up front — the Pokhara road at sunset.
    The other rides and chapters stay parked behind the menu. */
+/* Everything is made ready behind the cover, one part at a time, so the bar can move and nothing is left to load
+   when you take your first step: the world, the land around you, the voices, and every material drawn once. */
 function boot(){
   if(/\ball\b/.test(location.hash))document.body.classList.add('all');   /* add #all to the address to see the old rides again */
   ROUTE_DATA=MAPS.route;state.chapter=5;
-  buildWorld(5);
-  setAvatar();
-  resetRun();
-  refreshMenu();
-  placeAvatar(0.016,0,true);
-  snapTitleCamera();
-  $('loading').classList.add('off');
+  var jobs=[
+    function(){buildWorld(5);setAvatar();resetRun();COVER.step('world');},
+    function(){settleTiles(TILE.detail,TILE.ground);COVER.step('near');},
+    function(next){var t=setTimeout(go,2500);function go(){if(!t)return;clearTimeout(t);t=0;COVER.step('people');next();}loadMap('voices',go,true);return true;},
+    function(){refreshMenu();placeAvatar(0.016,0,true);snapTitleCamera();cullChunks(state.s);renderer.compile(scene,camera);COVER.step('light',0.5);},
+    function(){ /* look once all the way round: pictures and shapes go to the graphics card now, not in the middle of a ride */
+      var q=camera.quaternion.clone(),i;if(!window.SKIP_WARM)for(i=1;i<4;i++){camera.rotateOnWorldAxis(new THREE.Vector3(0,1,0),Math.PI/2);renderer.render(scene,camera);}camera.quaternion.copy(q);camera.updateMatrixWorld();renderer.render(scene,camera);COVER.step('light');},
+    function(){var l=$('loading');l.classList.add('off');setTimeout(function(){l.classList.add('gone');},1000);
   frame();
-  setTimeout(function(){loadMaps(['nayapul','chhomrong','sanctuary'],function(){});},4000); /* ready before you ride out of town */
+  setTimeout(function(){loadMaps(['nayapul','chhomrong','sanctuary'],function(){});},4000);} /* ready before you ride out of town */
+  ],n=0;
+  (function next(){if(n>=jobs.length)return;var f=jobs[n++];try{if(f(soon)!==true)soon();}catch(e){showErr(e&&e.message?e.message:String(e));}
+    function soon(){requestAnimationFrame(function(){setTimeout(next,0);});}})();   /* let the bar be drawn between the parts */
 }
-loadMaps(['route','peaks','pokhara/base'],function(){
+COVER.step('game');
+var bootFiles=0;['route','peaks','pokhara/base'].forEach(function(q){loadMap(q,function(){COVER.step('land',++bootFiles/3);if(bootFiles===3)nearFiles();});});
+function nearFiles(){
   useZone(CHAPTERS[5]);
-  loadMaps(filesNear(firstSpot()[0],firstSpot()[1],1000),boot);
-});
+  var l=filesNear(firstSpot()[0],firstSpot()[1],1000),n=0;if(!l.length)boot();
+  l.forEach(function(q){loadMap(q,function(){COVER.step('streets',++n/l.length);if(n===l.length)boot();});});
+}
 })();
