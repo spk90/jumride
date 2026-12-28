@@ -1544,10 +1544,10 @@ function startTiles(){ /* once for every new scene */
   var hm=newHouseMat(),fm=new THREE.MeshLambertMaterial({map:hm.map,emissive:0xffffff,emissiveMap:hm.emissiveMap,emissiveIntensity:0});
   farHouseMat=hideNear(fm,TILE.far,TILE.far+40,'float sx=abs(normal.x)>.5?length(instanceMatrix[2].xyz):length(instanceMatrix[0].xyz);vec2 fu=normal.y>.5?vec2(.006,.735):vec2(uv.x*floor(sx/3.+.5)/8.+floor(mod(instanceMatrix[3].x,8.))/8.,uv.y*length(instanceMatrix[1].xyz)/24.-.08);\n#ifdef USE_MAP\nvMapUv=fu;\n#endif\n#ifdef USE_EMISSIVEMAP\nvEmissiveMapUv=fu;\n#endif\n');
   var ico=new THREE.IcosahedronGeometry(1,0);
-  TM={house:hm,sign:newSignMat(),ground:fieldMaterial(),
-    road:new THREE.MeshLambertMaterial({map:roadTexture(),polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-6}),
-    tar:new THREE.MeshLambertMaterial({map:roadTexture(true),polygonOffset:true,polygonOffsetFactor:-1.5,polygonOffsetUnits:-4}),walk:new THREE.MeshLambertMaterial({map:walkTexture()}),bits:new THREE.MeshLambertMaterial({vertexColors:true}),bitsG:streetBits(),
-    lane:new THREE.MeshLambertMaterial({vertexColors:true,map:grainTex,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-3}),
+  TM={house:hm,sign:newSignMat(),ground:closeUp(fieldMaterial(),1,1.7),
+    road:closeUp(new THREE.MeshLambertMaterial({map:roadTexture(),polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-6}),0,0.8),
+    tar:closeUp(new THREE.MeshLambertMaterial({map:roadTexture(true),polygonOffset:true,polygonOffsetFactor:-1.5,polygonOffsetUnits:-4}),0,0.8),walk:new THREE.MeshLambertMaterial({map:walkTexture()}),bits:new THREE.MeshLambertMaterial({vertexColors:true}),bitsG:streetBits(),
+    lane:closeUp(new THREE.MeshLambertMaterial({vertexColors:true,map:grainTex,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-3}),0,1.3),
     tree:new THREE.MeshLambertMaterial({vertexColors:true}),treeG:broadleafGeo(),
     crown:hideNear(new THREE.MeshLambertMaterial({vertexColors:true}),105,125),crownG:partGeo([[ico,0x55783a,0,3.1,0,1.7,1.45,1.7,1]])};
 }
@@ -2403,6 +2403,40 @@ function valleyColor(k,x,y,up,h,c){
   c.lerp(_cg.setHex(0x6f6a70),smooth(3700,4500,alt+(n-0.5)*500));
   c.lerp(_cg.setHex(0xf3f3fa),smooth(4400,5200,alt+(n-0.5)*700)*smooth(0.34,0.58,up+smooth(5200,7000,alt)*0.14));
   return c;
+}
+/* What you see at your feet: grass blades (red) and grit with pebbles (green), over the soft ground colours.
+   Drawn once, 512 px for 2.6 m. It fades out with distance, so far ground looks as before and nothing shimmers. */
+var closeTex=null,closeMean=[0.5,0.5];
+function closeTexture(){
+  if(closeTex)return closeTex;
+  var N=512,r=mulberry32(912),out=new Uint8Array(N*N*4),k,i;
+  [0,1].forEach(function(ch){
+    var cv=document.createElement('canvas');cv.width=cv.height=N;var c=cv.getContext('2d');c.fillStyle=ch?'#808080':'#5c5c5c';c.fillRect(0,0,N,N);c.lineCap='round';
+    function wrap(x,y,m,draw){for(var a=-1;a<2;a++)for(var b=-1;b<2;b++){var X=x+a*N,Y=y+b*N;if(X>-m&&X<N+m&&Y>-m&&Y<N+m)draw(X,Y);}}
+    function grey(v,a){v=Math.round(v);return 'rgba('+v+','+v+','+v+','+(a||1)+')';}
+    if(!ch)for(i=0;i<5200;i++)(function(){   /* blades: dark ones first, light ones on top */
+      var x=r()*N,y=r()*N,a=r()*6.283,l=9+r()*17,v=50+i/5200*110+r()*50,bx=(r()-0.5)*7,w=1+r()*1.5;c.strokeStyle=grey(v);c.lineWidth=w;
+      wrap(x,y,30,function(X,Y){c.beginPath();c.moveTo(X,Y);c.quadraticCurveTo(X+Math.cos(a)*l*0.5+bx,Y+Math.sin(a)*l*0.5-bx,X+Math.cos(a)*l,Y+Math.sin(a)*l);c.stroke();});})();
+    else{for(i=0;i<9000;i++)(function(){var x=r()*N,y=r()*N,q=0.5+r()*1.3;c.fillStyle=grey(70+r()*120,0.75);wrap(x,y,4,function(X,Y){c.fillRect(X,Y,q,q);});})();
+      for(i=0;i<330;i++)(function(){var x=r()*N,y=r()*N,q=1.6+r()*r()*6,e=0.65+r()*0.35,a=r()*3,v=120+r()*85;   /* a pebble has a dark side and a lit side */
+        wrap(x,y,12,function(X,Y){c.fillStyle=grey(48,0.7);c.beginPath();c.ellipse(X+q*0.22,Y+q*0.28,q,q*e,a,0,7);c.fill();c.fillStyle=grey(v);c.beginPath();c.ellipse(X,Y,q*0.92,q*e*0.9,a,0,7);c.fill();c.fillStyle=grey(v+32,0.8);c.beginPath();c.ellipse(X-q*0.2,Y-q*0.22,q*0.5,q*e*0.45,a,0,7);c.fill();});})();}
+    var d=c.getImageData(0,0,N,N).data,sum=0;for(k=0;k<N*N;k++){out[k*4+ch]=d[k*4];sum+=d[k*4];}closeMean[ch]=sum/(N*N*255);
+  });
+  for(k=0;k<N*N;k++)out[k*4+3]=255;
+  var t=closeTex=new THREE.DataTexture(out,N,N,THREE.RGBAFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.needsUpdate=true;return t;
+}
+/* grass: 1 picks blades or grit from the ground's own colour, 0 is always grit */
+function closeUp(m,grass,amount){
+  var was=m.onBeforeCompile,key='close'+grass+'_'+amount+'_'+(m.map?1:0)+(m.vertexColors?1:0)+(was?String(was).length:0);
+  m.onBeforeCompile=function(s,rn){if(was)was.call(m,s,rn);
+    s.uniforms.cuT={value:closeTexture()};s.uniforms.cuM={value:new THREE.Vector2(closeMean[0],closeMean[1])};
+    s.vertexShader='varying vec3 cuP;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\ncuP=vec3((modelMatrix*vec4(transformed,1.)).xz,-mvPosition.z);');
+    s.fragmentShader='uniform sampler2D cuT;uniform vec2 cuM;varying vec3 cuP;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'
+      +'{float ca=1.-smoothstep(14.,46.,cuP.z);if(ca>0.){vec2 c1=texture2D(cuT,cuP.xy*.385).rg-cuM;vec2 c2=texture2D(cuT,mat2(.8,.6,-.6,.8)*cuP.xy*.143+.37).rg-cuM;'   /* the second, larger copy hides the repeat */
+      +(grass?'float cg=smoothstep(-.01,.05,diffuseColor.g-diffuseColor.r*1.04);':'float cg=0.;')
+      +'float cv=mix(c1.g+c2.g*.5,c1.r*1.15+c2.r*.7,cg);diffuseColor.rgb*=1.+ca*'+amount.toFixed(2)+'*cv;'
+      +'diffuseColor.rgb*=mix(vec3(1.),vec3(1.+cv*.22,1.+cv*.1,1.-cv*.2),ca*cg);}}');};
+  m.customProgramCacheKey=function(){return key;};return m;
 }
 function fieldMaterial(){ /* hillside fields are cut into steps: the steps are drawn, not built */
   var m=new THREE.MeshLambertMaterial({vertexColors:true,map:grainTex});
@@ -4796,6 +4830,7 @@ function lifeStart(){ /* a new place: fresh meshes, nobody in it yet */
 }
 /* ---- who belongs here, at this hour ---- */
 var TRAFFIC=false;   /* true brings the taxis, buses and vans back */
+var CARS=false;      /* true brings back the parked cars you can drive */
 function lifeWant(){
   var h=worldClock.hour,busy=h<4.6||h>22.5?0.14:h<5?0.5:h<6?0.85:h>21?0.55:1,touch=SHADOW>60?1:0.7,q=busy*touch,al=isAlpine(),vl=isValley();
   if(al)return {ped:12*q,wheel:0,dog:0,cow:0,hen:0,goat:0};
@@ -5064,7 +5099,7 @@ function buildPark(){
   function put(kind,q,colour){if(!q)return;var v={id:kind+PARK.length,kind:kind,x:q[0],y:q[1],h:q[2],col:{s:q[1]+CITY_S0,dx:q[0],r:kind==='boat'?0.01:kind==='car'?1.2:0.5}};PARK.push(v);if(kind!=='boat')colliders.push(v.col);CITY.taken.push([v.x,v.y+CITY_S0,2]);
     var m=vehMesh(kind,colour);world.add(m);parkMeshes.push(m);}
   [[-190,-165,0xc23b30],[-196,-150,0x2f7fb0],[-150,430,0xe2b13a],[-1700,1960,0x3f8f55],[-3000,2560,0xd86a2c],[1010,-1130,0x2f7fb0]].forEach(function(q){var s=shoreNear(q[0],q[1]);if(s){s[0]+=PARK.length===1?3:0;put('boat',s,q[2]);jetty(s);}});
-  [['car',-36,170,0xb23a30],['moto',10,430,0x23272e],['moto',360,-420,0xb23a30],['car',1010,265,0x2e6da8],['moto',1790,400,0x2e6da8],['moto',-1650,2030,0x3f8f55]].forEach(function(q){put(q[0],roadside(q[1],q[2]),q[3]);});
+  [['car',-36,170,0xb23a30],['moto',10,430,0x23272e],['moto',360,-420,0xb23a30],['car',1010,265,0x2e6da8],['moto',1790,400,0x2e6da8],['moto',-1650,2030,0x3f8f55]].forEach(function(q){if(CARS||q[0]!=='car')put(q[0],roadside(q[1],q[2]),q[3]);});
 }
 function parkSettle(){ /* houses arrive with the map pieces, so a parked car makes sure of its place once they are here */
   PARK.forEach(function(v){
@@ -5189,6 +5224,8 @@ function roomWire(code){ /* the room of the page itself: everyone who has it ope
     });
   }).catch(function(){return null;})]);
 }
+/* on a plain website there is no room to meet in yet, so the button stays away until there is a join code. localhost: two tabs, for the tests */
+function friendsWork(){return !!(window.claude&&window.claude.use)||location.hostname==='localhost';}
 function netStart(){
   if(NET.wire||NET.busy)return;NET.busy=true;NET.name=$('friendName').value.trim().slice(0,16)||'Rider';try{localStorage.setItem('rideName',NET.name);}catch(e){}
   NET.note='Looking for the others…';netShow();
@@ -6180,7 +6217,7 @@ $('photoBtn').addEventListener('click',function(){togglePhoto(true);});$('photoV
 $('friendGo').addEventListener('click',function(){initAudio();NET.wire?netStop():netStart();});
 $('friendName').addEventListener('keydown',function(e){e.stopPropagation();if(e.key==='Enter')netStart();});
 $('friendClose').addEventListener('click',function(){$('friendPanel').classList.add('hidden');});
-[$('friendBtn'),$('friendBtn2')].forEach(function(b){b.addEventListener('click',function(){netShow();$('friendPanel').classList.remove('hidden');});});
+[$('friendBtn'),$('friendBtn2')].forEach(function(b){if(!friendsWork())b.style.display='none';b.addEventListener('click',function(){netShow();$('friendPanel').classList.remove('hidden');});});
 window.addEventListener('pagehide',function(){if(NET.wire)NET.wire.close();});
 $('offerNo').addEventListener('click',function(){initAudio();answerMission(false);});
 $('abcBtn').addEventListener('click',function(){initAudio();if(state.mode==='playing'&&!state.mission.on)state.mission.wait=0;});

@@ -68,7 +68,7 @@ A momo seller sends you to a grandfather who never reached base camp. He gives y
 
 Step 13 also holds: waterfalls, big hills, stone steps, wooden and stone homestays, trekkers, tourists and locals walking both ways, chickens; homestays as save points (rest, eat dal bhat, the game saves, you wake to a new view); snow that starts to fall near the top; danger from Himalayan black bears and snow leopards (tigers do not live up there).
 
-## What exists today (version 25)
+## What exists today (version 26)
 
 - Step 1, done: Pokhara is 6.4 by 6.4 km at true size, with 25,688 houses and 316 km of roads and paths: the whole of Fewa Lake, Damside, the Peace Pagoda, Khapaudi, Pame and Sarangkot. It is cut into 64 map files and loaded near the player only.
 - Step 2, done: the full 86 km line. In Pokhara the trail follows Lakeside road, Hallan Chowk and the road to Zero Kilometer. Then three real stretches on the way: Nayapul to Birethanti, the Jhinu bridge to Chhomrong, and the Sanctuary up to ABC. A travel card covers the gaps.
@@ -93,6 +93,7 @@ Step 13 also holds: waterfalls, big hills, stone steps, wooden and stone homesta
 - **Floors** (v24): `addFloor` adds a deck, room or ramp above the ground; `floorSim` keeps `state.foot`, and `footY()` is where you stand. A wall with `hoof` stops only horses and wheels; one with `z0,z1` counts only on that floor. Test: `tests/floors.js`.
 - **Houses** (v24): never more than three floors, brick, ochre or whitewash, tiled roofs, carved wooden windows.
 - **Ratna Mandir** (v25): King Mahendra's palace in its real grounds (`ESTATE`, `PALACE_AT`, from OpenStreetMap). `palaceShape` draws it and lists its walls, floors and lamps; `palaceGrounds` is the wall, gate, garden and lake house; `palaceSim` knows the room you are in and gives you first person indoors. Known from sources: finished 2015 BS for Queen Ratna, stone, mud and wood, three floors, eleven rooms, a lake balcony, cane furniture, high wall on the land side, a 38-room army building along the road. The room plan, colours and furniture are ours: replace them when sujal sends photos. Test: `tests/palace.js` walks every room.
+- **Clearer ground** (v26): `closeUp(material,grass,amount)` adds grass blades and grit to tile ground, lanes and roads within 46 m (`closeTexture`, drawn once). `CARS=false` hides the parked cars, `TRAFFIC=false` the traffic: hidden, not deleted, and `tests/drive.js` still drives the car. `friendsWork()` hides the friend buttons on a plain website until there is a join code.
 
 ## How the code works
 
