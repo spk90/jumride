@@ -68,7 +68,7 @@ A momo seller sends you to a grandfather who never reached base camp. He gives y
 
 Step 13 also holds: waterfalls, big hills, stone steps, wooden and stone homestays, trekkers, tourists and locals walking both ways, chickens; homestays as save points (rest, eat dal bhat, the game saves, you wake to a new view); snow that starts to fall near the top; danger from Himalayan black bears and snow leopards (tigers do not live up there).
 
-## What exists today (version 22)
+## What exists today (version 23)
 
 - Step 1, done: Pokhara is 6.4 by 6.4 km at true size, with 25,688 houses and 316 km of roads and paths: the whole of Fewa Lake, Damside, the Peace Pagoda, Khapaudi, Pame and Sarangkot. It is cut into 64 map files and loaded near the player only.
 - Step 2, done: the full 86 km line. In Pokhara the trail follows Lakeside road, Hallan Chowk and the road to Zero Kilometer. Then three real stretches on the way: Nayapul to Birethanti, the Jhinu bridge to Chhomrong, and the Sanctuary up to ABC. A travel card covers the gaps.
@@ -87,6 +87,8 @@ Step 13 also holds: waterfalls, big hills, stone steps, wooden and stone homesta
 - All 13 steps are built. Left for the owner: a real test with a friend and on a phone, checking the Nepali lines, recording voices, and the later choice of a public website.
 - **The map as a phone** (v22): `openWorld` draws at once from memory (`landPic`, `townLayer`); the picture of all Nepal joins when it has loaded, and never blocks. `worldTap` picks a place, `navTo` sets `state.nav`, `navTurn` finds the next bend, `drawCityMap` turns with you. Without a chosen place the map leads to the next part of the story. `goPlace` starts you anywhere in Pokhara.
 - **First person** (v22): `state.eyes`, `eyesOn`, `eyesCamera`; `LOOK` is where the eyes point (drag, or the mouse after a click). V or VIEW. Test: `tests/nav.js`.
+- **Voices** (v23): `voices/talk.js` holds every spoken line as a small recording; `tools/lines.json` is the list and `tools/voices.py` makes the file. In the game: `withClip`, `sayAloud` (the story), `hearVoice` (the street, by distance and side). Who says what: `LINES`, `CHATS` (people talking to each other) and `CALLS` (sellers). A new line needs a new recording; `tests/voices.js` checks that none is missing. Never a live voice service.
+- **Busy Lakeside** (v23): `lakeside()` is true in the streets beside the lake; there `lifeWant` asks for more people, fewer when the game had to lower its detail.
 
 ## How the code works
 

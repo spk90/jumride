@@ -40,7 +40,7 @@ function loadMap(name,cb,quiet){
   if(mapWait[name]){if(cb)mapWait[name].push(cb);return;}
   mapWait[name]=cb?[cb]:[];var tries=0;
   (function go(){
-    var s=document.createElement('script');s.src='maps/'+name+'.js';
+    var s=document.createElement('script');s.src=(name==='voices'?'voices/talk':'maps/'+name)+'.js';
     s.onload=function(){s.remove();var w=mapWait[name];delete mapWait[name];w.forEach(function(f){f();});};
     s.onerror=function(){s.remove();if(++tries<5)setTimeout(go,600*tries);else{delete mapWait[name];if(!quiet)showErr('part of the map did not load ('+name+'). Check your connection and reload the page.');}};
     document.head.appendChild(s);})();
@@ -2394,8 +2394,8 @@ function answerMission(yes){
 /* ================= THE STORY: EDIT THE WORDS HERE =================
    Each line is {id, np: Nepali, en: English}. give: something you are handed.
    look: 'fishtail' turns the camera to the mountain while the line is up.
-   A recording of a line goes in voices/<id>.mp3, and its id into VOICES. */
-var VOICES=[];
+   The spoken lines are in voices/talk.js, by id. tools/voices.py makes that file;
+   a real recording goes in voices/real/<id>.mp3 and wins over the made voice. */
 var STORY={
   people:{
     momo:{np:'मोमो दिदी',en:'Momo Didi',
@@ -2489,8 +2489,15 @@ function storySim(){ /* things you are handed; you stand still while somebody ta
 /* ---- on screen ---- */
 var PHOTO_URL='maps/photo.jpg',FLAG_SVG='<svg viewBox="0 0 120 64" aria-hidden="true"><path d="M4 8q56 22 112 0" fill="none" stroke="#5a3a26" stroke-width="2.5"/><path d="m8 11 18 6-2 26-18-6z" fill="#3a7bd5"/><path d="m29 18 18 3-1 26-18-3z" fill="#f6f4ee"/><path d="m50 21 19 0 0 26-19 0z" fill="#d64541"/><path d="m73 21 18-3 1 26-18 3z" fill="#3f9e4d"/><path d="m94 17 18-6 2 26-18 6z" fill="#f4c542"/></svg>';
 var talkCam=0,voice=null,talkPos=new THREE.Vector3();
+var clips={},sayNow=null;
+function hushVoice(){if(voice){try{voice.stop();}catch(e){}voice=null;}}
+function withClip(id,cb){ /* unpack a spoken line the first time it is needed */
+  var all=MAPS.voices,c=clips[id];if(!audioCtx||!all||!all[id])return;if(c){if(c.buf)cb(c.buf);else c.wait.push(cb);return;}
+  c=clips[id]={buf:null,wait:[cb]};var t=atob(all[id]),n=t.length,u=new Uint8Array(n);while(n--)u[n]=t.charCodeAt(n);
+  audioCtx.decodeAudioData(u.buffer,function(b){c.buf=b;c.wait.forEach(function(f){f(b);});c.wait=[];},function(){});
+}
 function sayAloud(id){ /* a recording, if there is one; never a live voice service */
-  if(voice){voice.pause();voice=null;}if(muted||VOICES.indexOf(id)<0)return;voice=new Audio('voices/'+id+'.mp3');voice.play().catch(function(){});
+  var me=sayNow=id;hushVoice();withClip(id,function(b){if(sayNow===me)voice=playBuf(b,SOUND_MIX.story,1,0);});
 }
 function showTalk(){
   var k=state.mission.talk,l=talkLine(),P=STORY.people[k.who],n=STORY.people[k.who][k.due?'lines':'idle'].length;
@@ -2501,7 +2508,7 @@ function showTalk(){
   $('talkGive').className=l.give==='dal'?'momo':l.give||'';sayAloud(l.id);
   var hi=k.who==='grandpa'?0.62:1;tone(300*hi,0.12,'triangle',0.07,350*hi);tone(340*hi,0.14,'triangle',0.06,290*hi,0.13);
 }
-function hideTalk(){document.body.classList.remove('talking','chat');$('talk').classList.add('hidden');if(voice){voice.pause();voice=null;}}
+function hideTalk(){document.body.classList.remove('talking','chat');$('talk').classList.add('hidden');sayNow=null;hushVoice();}
 function showGoal(){
   var s=storyStep(),g=$('goal'),m=state.mission,w=isTown()&&wildGoal();g.classList.toggle('wild',!!w);if(w)s={icon:w[2],np:w[0],en:w[1]};g.classList.toggle('bag',!w);g.classList.toggle('hidden',!w&&!(s&&(m.photo||m.flag)));if(!s)return;
   $('goalIcon').textContent=s.icon;$('goalNp').textContent=s.np;$('goalEn').textContent=s.en;
@@ -4413,7 +4420,21 @@ var LINES={ /* [Nepali, meaning]. The owner checks these. */
   trekker:[['Namaste!',''],['Is this the way to base camp?',''],['Did you see Fishtail this morning?',''],['My legs!','']],
   monk:[['टाशी देलेक।','Good luck and peace.']]
 };
-var LIFE={list:[],cols:[],kinds:null,say:null,sayWait:4,birds:null,smoke:null,lights:null,fill:0,near:0,engine:null};
+/* people talking to each other; one line each in turn. Spoken ids: talk1a, talk1b, ... in the order written here */
+var CHATS={
+  talk:[[['सन्चै हुनुहुन्छ?','Are you well?'],['सन्चै छु, तपाईंलाई?','I am well, and you?'],['मलाई पनि सन्चै।','I am well too.']],
+    [['खाना खानुभयो?','Have you eaten?'],['खाएँ, तपाईंले नि?','I have, and you?'],['अब खान्छु।','I am about to.']],
+    [['आज ताल कति शान्त छ!','How calm the lake is today!'],['हो नि, डुङ्गा चढौँ न।','It is. Let’s take a boat.'],['भोलि जाऔँ।','Let’s go tomorrow.']],
+    [['माछापुच्छ्रे देख्नुभयो?','Did you see Machhapuchhre?'],['देखेँ, आज साह्रै राम्रो छ।','I did. It is so beautiful today.']],
+    [['सुन्तला कति हो?','How much are the oranges?'],['किलोको सय रुपैयाँ।','A hundred rupees a kilo.'],['अलि घटाउनुस् न।','Make it a little less.'],['हुन्छ, लिनुस्।','All right, take them.']],
+    [['छोरा कहाँ छ?','Where is your son?'],['स्कुल गएको छ।','He is at school.']],
+    [['एक कप चिया पिऔँ न।','Let’s have a cup of tea.'],['हुन्छ, जाऔँ।','Yes, let’s go.']],
+    [['भोलि पानी पर्छ होला।','It may rain tomorrow.'],['पर्दैन होला, आकाश खुलेको छ।','I don’t think so. The sky is clear.']]],
+  play:[[['ऊ त्यहाँ प्याराग्लाइडर!','Look, a paraglider!'],['खोइ? खोइ?','Where? Where?'],['ऊ माथि!','Up there!']],[['मलाई समात त!','Catch me!'],['पर्ख, म आउँदै छु!','Wait, I’m coming!']]],
+  trip:[[['Which café has the best view?',''],['The little one by the water.',''],['Let’s go there, then!','']],[['How far is Sarangkot?',''],['Two hours up, if we go slowly.','']],[['I could stay here forever.',''],['You said that yesterday.','']]]
+};
+var CALLS=[['चिया, तातो चिया!','Tea, hot tea!'],['सुन्तला लिनुस्, सुन्तला!','Oranges, buy oranges!'],['डुङ्गा चढ्ने हो?','Want a boat ride?']];
+var LIFE={chat:null,far:2,list:[],cols:[],kinds:null,say:null,sayWait:4,birds:null,smoke:null,lights:null,fill:0,near:0,engine:null};
 var LK={man:0,woman:1,kid:2,trekker:3,doko:4,monk:5,moto:6,taxi:7,bus:8,van:9,dog:10,cow:11,hen:12,goat:13,boat:14};
 /* ---- shapes: boxes and balls baked into one, with limbs the graphics card swings ---- */
 function lifeGeo(parts){ /* [geo,colour,x,y,z,sx,sy,sz,{l:[pivotY,pivotZ,swing],t:tinted,rx,rz,flat}] */
@@ -4461,11 +4482,11 @@ function lifeKinds(){
   var goat=beast({t:1,w:0.36,h:0.44,len:0.9,leg:0.42,lw:0.08});goat.push([S,0xffffff,0,0.86,0.5,0.2,0.4,0.22,{t:1}],[S,0xffffff,0,1.02,0.62,0.18,0.2,0.34,{t:1}],[K,0x6a5c48,-0.06,1.2,0.5,0.05,0.24,0.05,{rx:-0.4}],[K,0x6a5c48,0.06,1.2,0.5,0.05,0.24,0.05,{rx:-0.4}],[K,0xe8e0d0,0,0.88,0.7,0.07,0.16,0.06,{rx:Math.PI}]);
   var cloth=[0xb3263a,0xc7422e,0x9b2a5c,0xe0a32e,0x3f8f8a,0x7a3b87,0x2e6da8],shirt=[0xcfc3a6,0x8a8f98,0x5f6f86,0xe8e2d2,0x9a6a4a,0x6f8a5c],bright=[0xe05a2a,0x2e8fc0,0x3fa060,0xe8b23a,0xb53a6a,0x5a5fb0];
   LIFE.parts={};LIFE.parts[LK.moto]=moto;LIFE.parts[LK.taxi]=taxi;LIFE.motoBare=motoBare;
-  return [[man,shirt,20],[woman,cloth,22],[kid,null,10],[trek,bright,18],[doko,shirt.concat(cloth),12],[monk,null,5],[moto,[0xb23a30,0x23272e,0x2e6da8,0xe8e2d2],10],[taxi,[0xf3f1ea,0xf3f1ea,0xe8e2d2],6],[bus,[0x2e8f9a,0x3f8f55,0x3a66b0,0xe0762a],3],[van,[0xe8e2d2,0x3f8f8a,0xf3f1ea],4],[dog,[0xb98a5a,0x3a302a,0xe0d2b8,0x8a6040],7],[cow,[0xe8dcc6,0x6a4a34,0xb9a184,0x2f2a28],4],[hen,[0xb5562a,0xf3ead8,0x7a3a22,0x2a2624],16],[goat,[0xe8dcc6,0x4a3a30,0x9a7a5a],6],[boatParts(true),[0xc23b30,0x2f7fb0,0xe2b13a,0x3f8f55,0xd86a2c],12]]
+  return [[man,shirt,34],[woman,cloth,36],[kid,null,16],[trek,bright,30],[doko,shirt.concat(cloth),12],[monk,null,5],[moto,[0xb23a30,0x23272e,0x2e6da8,0xe8e2d2],10],[taxi,[0xf3f1ea,0xf3f1ea,0xe8e2d2],6],[bus,[0x2e8f9a,0x3f8f55,0x3a66b0,0xe0762a],3],[van,[0xe8e2d2,0x3f8f8a,0xf3f1ea],4],[dog,[0xb98a5a,0x3a302a,0xe0d2b8,0x8a6040],7],[cow,[0xe8dcc6,0x6a4a34,0xb9a184,0x2f2a28],4],[hen,[0xb5562a,0xf3ead8,0x7a3a22,0x2a2624],16],[goat,[0xe8dcc6,0x4a3a30,0x9a7a5a],6],[boatParts(true),[0xc23b30,0x2f7fb0,0xe2b13a,0x3f8f55,0xd86a2c],12]]
     .map(function(k){return {geo:lifeGeo(k[0]),tint:k[1],max:k[2]};});
 }
 function lifeStart(){ /* a new place: fresh meshes, nobody in it yet */
-  LIFE.list=[];LIFE.cols=[];LIFE.fill=2;LIFE.say=null;LIFE.birds=LIFE.smoke=LIFE.lights=null;$('bubble').classList.remove('on');
+  LIFE.list=[];LIFE.cols=[];LIFE.fill=2;LIFE.say=LIFE.chat=null;LIFE.birds=LIFE.smoke=LIFE.lights=null;$('bubble').classList.remove('on');
   if(!isCity())return;
   LIFE.kinds=LIFE.kinds||lifeKinds();LIFE.mat=LIFE.mat||lifeMat();
   LIFE.kinds.forEach(function(k){
@@ -4478,10 +4499,10 @@ function lifeStart(){ /* a new place: fresh meshes, nobody in it yet */
 /* ---- who belongs here, at this hour ---- */
 var TRAFFIC=false;   /* true brings the taxis, buses and vans back */
 function lifeWant(){
-  var h=worldClock.hour,busy=h<4.6||h>22.5?0.14:h<6?0.5:h>20?0.55:1,touch=SHADOW>60?1:0.7,q=busy*touch,al=isAlpine(),vl=isValley();
+  var h=worldClock.hour,busy=h<4.6||h>22.5?0.14:h<5?0.5:h<6?0.85:h>21?0.55:1,touch=SHADOW>60?1:0.7,q=busy*touch,al=isAlpine(),vl=isValley();
   if(al)return {ped:12*q,wheel:0,dog:0,cow:0,hen:0,goat:0};
   if(vl)return {ped:26*q,wheel:TRAFFIC?3*q:0,dog:3,cow:2,hen:10,goat:5};
-  return {ped:66*q,wheel:TRAFFIC?15*q:0,dog:6,cow:4,hen:11,goat:4,boat:h>5&&h<19.3?11*touch:0};
+  return {ped:(LIFE.busy?quality.level>1?74:110:66)*q,wheel:TRAFFIC?15*q:0,dog:6,cow:4,hen:11,goat:4,boat:h>5&&h<19.3?11*touch:0};
 }
 function pickPed(){var r=Math.random();if(isAlpine())return LK.trekker;if(isValley())return r<0.42?LK.trekker:r<0.68?LK.doko:r<0.8?LK.man:r<0.93?LK.woman:LK.kid;
   return r<0.32?LK.man:r<0.64?LK.woman:r<0.76?LK.kid:r<0.88?LK.trekker:r<0.96?LK.doko:LK.monk;}
@@ -4496,7 +4517,7 @@ function lifeAdd(t,b,x,y){
   if(isWheel(t)||t===LK.cow){a.col={s:0,dx:0,r:t===LK.bus?1.7:t===LK.moto?0.5:1.05};LIFE.cols.push(a.col);if(t===LK.bus){a.col2={s:0,dx:0,r:1.5};LIFE.cols.push(a.col2);}}
   LIFE.list.push(a);lifeAim(a);a.x=a.tx;a.y=a.ty;return a;
 }
-function lifeDrop(a){LIFE.kinds[a.t].used[a.slot]=null;LIFE.list.splice(LIFE.list.indexOf(a),1);[a.col,a.col2].forEach(function(c){if(c)LIFE.cols.splice(LIFE.cols.indexOf(c),1);});if(LIFE.say===a){LIFE.say=null;}}
+function lifeDrop(a){LIFE.kinds[a.t].used[a.slot]=null;LIFE.list.splice(LIFE.list.indexOf(a),1);[a.col,a.col2].forEach(function(c){if(c)LIFE.cols.splice(LIFE.cols.indexOf(c),1);});if(LIFE.say===a)LIFE.say=null;if(LIFE.chat&&LIFE.chat.who.indexOf(a)>=0)LIFE.chat=null;}
 /* one-way halves of the big road: which way does this one run? (we keep left) */
 function oneWay(g){
   if(g.ow!==undefined)return g.ow;g.ow=0;if(g[3]!==0)return 0;
@@ -4519,6 +4540,10 @@ function lifeNext(a){ /* at a corner: carry on, or turn into another street */
     var h=Math.atan2(N[o].x-N[n].x,N[o].y-N[n].y),turn=Math.abs(Math.atan2(Math.sin(h-a.h),Math.cos(h-a.h))),s=-turn*(w?1.3:0.6)+Math.random()*(w?1.4:2)-(o===from?6:0)-(w?g[3]*0.8:0);if(s>bs){bs=s;best=[g,d];}});
   if(!best)return false;a.g=best[0];a.dir=best[1];var A=N[a.g[0]],B=N[a.g[1]];a.len=Math.hypot(B.x-A.x,B.y-A.y)||0.1;a.u=0;return true;
 }
+function lakeside(){ /* are you in the streets beside the lake? */
+  if(!inPokhara())return false;var x=state.dx,y=state.s-CITY_S0;if(y<-700||y>1500)return false;for(var d=0;d<330;d+=22)if(cityY(x-d,y)<-0.4)return true;return false;}
+function sortOf(t){return t===LK.trekker?'trip':t===LK.kid?'play':'talk';}
+function pickLike(t){for(var i=0;i<30;i++){var q=pickPed();if(q!==LK.monk&&sortOf(q)===sortOf(t))return q;}return t;}
 function lifeSpawn(first){
   var W=lifeWant(),x0=state.dx,y0=state.s-CITY_S0,need=[];
   if(lifeCount(isPed)<W.ped)need.push('ped');if(lifeCount(isWheel)<W.wheel)need.push('wheel');['dog','cow','hen','goat'].forEach(function(k){if(lifeCount(function(t){return t===LK[k];})<W[k])need.push(k);});
@@ -4527,12 +4552,12 @@ function lifeSpawn(first){
   var x=x0+Math.sin(an)*r,y=y0+Math.cos(an)*r,b=nearestStreet(x,y);if(!b||b.d>40)return;var d=Math.hypot(b.x-x0,b.y-y0);if(d<(first?9:R*0.5))return;
   var k=b.g[3],town=isAlpine()||isValley()||kindAt(b.x,b.y)===1;
   if(wheel){if(k>1||k===1&&isTown()&&Math.random()<0.6)return;var t=Math.random(),ty=k===1?(t<0.75?LK.moto:LK.taxi):t<0.46?LK.moto:t<0.7?LK.taxi:t<0.84?LK.van:LK.bus,a=lifeAdd(ty,b,b.x,b.y);if(a&&oneWay(b.g)){a.dir=oneWay(b.g);a.u=(a.dir>0?b.t:1-b.t)*a.len;lifeAim(a);a.x=a.tx;a.y=a.ty;a.h=a.eh;}return;}
-  if(!town&&Math.random()<0.8)return;if(isTown()&&town&&k>1&&Math.random()<0.65)return;              /* most of them are out on the bigger streets */
+  if(!town&&Math.random()<0.8)return;if(isTown()&&town&&k>1&&Math.random()<(LIFE.busy?0.35:0.65))return;              /* most of them are out on the bigger streets */
   if(what==='ped'){
-    if(k>1&&b.d>18||LIFE.list.filter(function(q){return isPed(q.t)&&Math.hypot(q.x-b.x,q.y-b.y)<9;}).length>2)return;   /* spread out along the paths */
-    if(!isAlpine()&&Math.random()<0.3){ /* two or three talking */
-      var p=lifeAdd(pickPed(),b,b.x,b.y);if(!p)return;p.wait=1e9;var cx=p.x,cy=p.y;[1,2].forEach(function(i){if(i===2&&Math.random()<0.5)return;var q=lifeAdd(pickPed(),b,b.x,b.y);if(!q)return;q.wait=1e9;q.side=p.side;q.x=cx+(i===1?0.95:0.5);q.y=cy+(i===1?0.3:-0.85);q.still=true;});p.still=true;
-      var gr=LIFE.list.filter(function(q){return q.still&&Math.hypot(q.x-cx,q.y-cy)<1.4;}),mx=0,my=0;gr.forEach(function(q){mx+=q.x/gr.length;my+=q.y/gr.length;});gr.forEach(function(q){q.h=Math.atan2(mx-q.x,my-q.y);if(insideHouse(q.x,q.y)||wallGap(q.x,q.y,0.3))q.bad=true;});gr.forEach(function(q){if(q.bad||gr.length<2)lifeDrop(q);});
+    if(k>1&&b.d>18||LIFE.list.filter(function(q){return isPed(q.t)&&Math.hypot(q.x-b.x,q.y-b.y)<9;}).length>(LIFE.busy?4:2))return;   /* spread out along the paths */
+    if(!isAlpine()&&Math.random()<(LIFE.busy?0.42:0.3)&&LIFE.list.filter(function(q){return q.pals;}).length<W.ped*0.45){ /* two or three talking */
+      var p=lifeAdd(pickPed(),b,b.x,b.y);if(!p)return;p.wait=1e9;var cx=p.x,cy=p.y;[1,2].forEach(function(i){if(i===2&&Math.random()<0.5)return;var q=lifeAdd(pickLike(p.t),b,b.x,b.y);if(!q)return;q.wait=1e9;q.vo=i%2?!manly(p):manly(p);q.side=p.side;q.x=cx+(i===1?0.95:0.5);q.y=cy+(i===1?0.3:-0.85);q.still=true;});p.still=true;
+      var gr=LIFE.list.filter(function(q){return q.still&&Math.hypot(q.x-cx,q.y-cy)<1.4;}),mx=0,my=0;gr.forEach(function(q){mx+=q.x/gr.length;my+=q.y/gr.length;});gr.forEach(function(q){q.h=q.h0=Math.atan2(mx-q.x,my-q.y);q.pals=gr;if(insideHouse(q.x,q.y)||wallGap(q.x,q.y,0.3))q.bad=true;});gr.forEach(function(q){if(q.bad||gr.length<2)lifeDrop(q);});
     }else lifeAdd(pickPed(),b,b.x,b.y);
   }else if(what==='hen'){var hh=(Math.random()-0.5)*3;for(var i=0;i<3+Math.random()*2;i++){var c=lifeAdd(LK.hen,b,b.x,b.y);if(c){c.x+=(Math.random()-0.5)*2.4+hh;c.y+=(Math.random()-0.5)*2.4;c.hx=c.x;c.hy=c.y;}}}
   else{var z=lifeAdd(LK[what],b,b.x,b.y);if(z&&(what==='cow'||what==='dog')&&Math.random()<0.5)z.wait=10+Math.random()*30;}
@@ -4555,6 +4580,7 @@ function boatStep(a,dt,d){
 }
 /* ---- one step of everybody's day ---- */
 function lifeSim(dt){
+  if((LIFE.look=(LIFE.look||0)-dt)<0){LIFE.look=1;LIFE.busy=lakeside();}
   parkSettle();
   /* wedged in a crowd: after a moment everyone makes way */
   var gone=Math.hypot(state.dx-(LIFE.ax||0),state.s-(LIFE.as||0));LIFE.pass=Math.max(0,(LIFE.pass||0)-dt);
@@ -4576,7 +4602,7 @@ function lifeSim(dt){
       var nx=a.x+Math.sin(a.h)*a.v*dt,ny=a.y+Math.cos(a.h)*a.v*dt;if(a.v&&(wallGap(nx,ny,0.25)||!dryAt(nx,ny)))a.h+=2.4;else{a.x=nx;a.y=ny;}
       a.ph+=dt*(a.v>1?22:a.v?9:5);a.amt=a.v?0.35:1;continue;}
     if(a.greet>0){a.greet-=dt;a.h=angleLerp(a.h,Math.atan2(-dx,-dy),Math.min(1,dt*6));a.amt=lerp(a.amt,0,Math.min(1,dt*8));if(a.still||a.greet>0)continue;}
-    if(a.still){a.ph+=dt*1.7;a.amt=0.13;if(!isPed(a.t))a.amt=0;continue;}
+    if(a.still){if(a.h0!==undefined)a.h=angleLerp(a.h,a.h0,Math.min(1,dt*3));a.ph+=dt*1.7;a.amt=0.13;if(!isPed(a.t))a.amt=0;continue;}
     if(a.wait>0){a.wait-=dt;target=0;}
     else if(!w&&Math.random()<dt*(a.t===LK.dog?0.05:a.t===LK.cow?0.06:0.012))a.wait=2+Math.random()*(a.t===LK.cow?20:6);
     if(w){ /* keep a distance, stop for the horse */
@@ -4606,15 +4632,36 @@ function lifeSim(dt){
       a.col.s=a.y+CITY_S0;a.col.dx=a.x;if(a.col2){a.col.s+=Math.cos(a.h)*2.4;a.col.dx+=Math.sin(a.h)*2.4;a.col2.s=a.y+CITY_S0-Math.cos(a.h)*2.4;a.col2.dx=a.x-Math.sin(a.h)*2.4;}}
   }
   LIFE.engine=engine;LIFE.crowd=crowd;
-  /* now and then somebody says something as you pass */
-  LIFE.sayWait-=dt;if(LIFE.sayWait<0&&!LIFE.say&&!state.opening){LIFE.sayWait=1;
-    var who=null,wd=9;L.forEach(function(a){if(!isPed(a.t)||a.said>0)return;var d=Math.hypot(a.x-px,a.y-py);if(d<wd){wd=d;who=a;}});
-    if(who&&Math.random()<0.6){lifeSay(who,null);LIFE.sayWait=11+Math.random()*12;}}
+  lifeTalk(dt,px,py);
 }
-function lifeSay(a,set){
-  var S=set?LINES[set]:LINES[a.t===LK.trekker?'trekker':a.t===LK.kid?'kid':a.t===LK.monk?'monk':isValley()||isAlpine()?'hill':'town'];
-  LIFE.say=a;a.said=1;a.line=S[Math.floor(Math.random()*S.length)];a.sayT=3.6;emitSim('say',{});
+/* ---- talk: people greet you as you pass, and chat among themselves. The nearest gets a bubble; others you only hear ---- */
+function manly(a){return a.vo!==undefined?a.vo:a.t===LK.woman?false:a.t===LK.man||a.t===LK.doko||a.t===LK.monk?true:a.slot%2===0;}
+function lineTime(l){return 1.3+l[0].length*0.075;}
+function lifeTalk(dt,px,py){
+  var L=LIFE.list,q=LIFE.say,c=LIFE.chat;if(q&&(q.sayT-=dt)<=0)q=LIFE.say=null;
+  LIFE.far-=dt;LIFE.sayWait-=dt;L.forEach(function(a){if(a.said>0)a.said-=dt;});if(state.opening||state.mission.talk)return;
+  if(c&&!q&&(c.gap-=dt)<0){var a=c.who[c.i%c.who.length];
+    if(c.i>=c.lines.length||Math.hypot(a.x-px,a.y-py)>16){LIFE.chat=null;LIFE.sayWait=2+Math.random()*4;}
+    else{lifeTell(a,c.lines[c.i],c.id+'abcd'[c.i]+(manly(a)?'m':'f'));c.i++;c.gap=0.25;}}
+  if(LIFE.far<0){ /* a voice from somewhere in the street */
+    LIFE.far=1.2+Math.random()*(LIFE.busy?2.2:6);var F=L.filter(function(a){var d=Math.hypot(a.x-px,a.y-py);return isPed(a.t)&&a!==q&&d>9&&d<34&&!(c&&c.who.indexOf(a)>=0);}),o=F[Math.floor(Math.random()*F.length)];
+    if(o){var v=pickLine(o,LIFE.busy&&o.t<LK.kid&&Math.random()<0.3);emitSim('voice',{id:v[1],x:o.x,y:o.y});}}
+  if(LIFE.sayWait>0||q||c)return;LIFE.sayWait=0.8;
+  var who=null,wd=9;L.forEach(function(a){if(!isPed(a.t)||a.said>0)return;var d=Math.hypot(a.x-px,a.y-py)-(a.pals?5:0);if(d<wd){wd=d;who=a;}});if(!who)return;
+  if(who.pals&&who.pals.length>1&&who.pals.every(function(p){return L.indexOf(p)>=0;})&&!isAlpine()){
+    var k=sortOf(who.t),n=Math.floor(Math.random()*CHATS[k].length);if(LIFE.last===k+n)n=(n+1)%CHATS[k].length;LIFE.last=k+n;
+    who.pals.forEach(function(p){p.said=45;});LIFE.chat={who:who.pals,lines:CHATS[k][n],id:k+(n+1),i:0,gap:0};return;}
+  if(!who.still&&wd<6&&Math.abs(state.speed)<4){who.greet=2.6;lifeSay(who,who.t<LK.kid||who.t===LK.doko?Math.random()<0.6?'hello':null:null);}else lifeSay(who,null);
+  LIFE.sayWait=LIFE.busy?3+Math.random()*4:6+Math.random()*8;
 }
+function pickLine(a,call){ /* [[Nepali, meaning], which recording] */
+  if(call){var j=Math.floor(Math.random()*CALLS.length);return [CALLS[j],'sell'+(j+1)+(manly(a)?'m':'f')];}
+  var k=a.set||(a.t===LK.trekker?'trekker':a.t===LK.kid?'kid':a.t===LK.monk?'monk':isValley()||isAlpine()?'hill':'town'),n=Math.floor(Math.random()*LINES[k].length);
+  if(!state.mounted&&(k==='town'&&n===0||k==='kid'&&n<2))n=k==='kid'?2:1;                      /* nobody admires a horse you are not on */
+  return [LINES[k][n],k+(n+1)+(k==='monk'?'':manly(a)?'m':'f')];
+}
+function lifeTell(a,line,id){LIFE.say=a;a.said=45;a.line=line;a.sayT=lineTime(line);emitSim('say',{id:id,x:a.x,y:a.y});}
+function lifeSay(a,set){a.set=set;var l=pickLine(a);a.set=null;LIFE.chat=null;lifeTell(a,l[0],l[1]);}
 function nearPed(){var b=null,bd=5.5;LIFE.list.forEach(function(a){if(!isPed(a.t)||a.hi)return;var d=Math.hypot(a.x-state.dx,a.y-state.s+CITY_S0);if(d<bd){bd=d;b=a;}});return b;}
 /* ---- drawing ---- */
 var _lo=new THREE.Object3D(),_lv=new THREE.Vector3();
@@ -4634,8 +4681,8 @@ function lifeDraw(dt,t){
   K.forEach(function(k){for(i=0;i<k.top;i++)if(!k.used[i])k.m.setMatrixAt(i,_lo.matrix.makeScale(0,0,0));k.m.count=k.top;k.m.visible=k.top>0;k.m.instanceMatrix.needsUpdate=true;k.mv.needsUpdate=true;});
   LIFE.lights.geometry.setDrawRange(0,n);lp.needsUpdate=true;LIFE.lights.visible=n>0;LIFE.lights.material.opacity=LAMP.value;
   /* the speech bubble */
-  var q=LIFE.say,b=$('bubble');if(q){q.sayT-=dt;_lv.set(q.x,cityY(q.x,q.y)+(q.t===LK.kid?1.75:2.35),-(q.y+CITY_S0)).project(camera);
-    var on=q.sayT>0&&_lv.z<1&&Math.abs(_lv.x)<0.95&&Math.abs(_lv.y)<0.9&&state.mode==='playing';b.classList.toggle('on',on);if(on)b.style.transform='translate(-50%,-100%) translate('+((_lv.x*0.5+0.5)*innerWidth).toFixed(1)+'px,'+((0.5-_lv.y*0.5)*innerHeight).toFixed(1)+'px)';if(q.sayT<=0)LIFE.say=null;}
+  var q=LIFE.say,b=$('bubble');if(!q)b.classList.remove('on');else{_lv.set(q.x,cityY(q.x,q.y)+(q.t===LK.kid?1.75:2.35),-(q.y+CITY_S0)).project(camera);
+    var on=q.sayT>0&&_lv.z<1&&Math.abs(_lv.x)<0.95&&Math.abs(_lv.y)<0.9&&state.mode==='playing';b.classList.toggle('on',on);if(on)b.style.transform='translate(-50%,-100%) translate('+((_lv.x*0.5+0.5)*innerWidth).toFixed(1)+'px,'+((0.5-_lv.y*0.5)*innerHeight).toFixed(1)+'px)';}
   if(LIFE.birds)birdsFrame(t);if(LIFE.smoke)smokeFrame(t);
 }
 /* ---- birds: egrets and swifts in loose flocks, black kites circling high ---- */
@@ -4941,7 +4988,7 @@ function goToFriend(id){
    download. SOUND_MIX says how loud each thing is; change a number to change
    the balance. soundFrame() runs ten times a second and only turns volumes up
    and down, by where you are, how fast you go and the hour. */
-var SOUND_MIX={wind:0.42,hoof:0.8,harness:0.07,bell:0.5,music:0.44,lake:0.30,river:0.5,crickets:0.09,birds:0.10,engine:0.30,crowd:0.22,animals:0.34};
+var SOUND_MIX={wind:0.42,hoof:0.8,harness:0.07,bell:0.5,music:0.44,lake:0.30,river:0.5,crickets:0.09,birds:0.10,engine:0.30,crowd:0.9,animals:0.34,story:1.7,people:1.6};
 var audioCtx=null,masterGain=null,muted=false,snd=null;
 try{muted=localStorage.getItem('trek-muted')==='1';}catch(e){}
 function initAudio(){
@@ -4999,7 +5046,11 @@ function buildSounds(){
   var eb=makeBuf(1,0.8,function(d,n,sr){var a=0;for(var i=0;i<n;i++){var t=i/sr,p=(t*26)%1,w=Math.random()*2-1;a+=(w-a)*0.22;d[i]=Math.exp(-p*7)*(Math.sin(6.283*78*t)+a*1.3)+Math.sin(6.283*52*t)*0.35;}});
   S.engPan=panNode(masterGain);N.engine=gainNode(0,S.engPan);S.eng=loopInto(eb,filterNode('lowpass',760,0.5,N.engine));
   var vb=makeBuf(6,0.8,function(d,n,sr){for(var v=0;v<9;v++){var f=110+v*23+(v%3)*60,a=0,ph=Math.random()*9,sp=2.2+Math.random()*2.4,k=Math.round(sp*6)/6*6.2832,e=0;for(var i=0;i<n;i++){var t=i/sr,g=Math.max(0,Math.sin(k*t+ph))*Math.max(0,Math.sin(6.2832*t/6*(1+v%4)+v));e+=((Math.random()*2-1)-e)*0.12;d[i]+=(Math.sin(6.2832*Math.round(f*6)/6*t+Math.sin(k*t)*1.4)*0.6+Math.sin(6.2832*Math.round(f*2.02*6)/6*t)*0.35+e)*g;}}});
-  N.crowd=gainNode(0);loopInto(vb,filterNode('bandpass',620,0.7,N.crowd));
+  N.crowd=gainNode(0);S.murmur=loopInto(vb,gainNode(0.4,filterNode('bandpass',620,0.7,N.crowd)));
+  /* the real thing, once the voices are here: many people at once, joined end to start */
+  loadMap('voices',function(){withClip('crowd',function(b){var sr=b.sampleRate,c=Math.floor(sr*0.06),f=Math.floor(sr*0.6),q=b.getChannelData(0),n=q.length-2*c-f,
+    o=audioCtx.createBuffer(1,n,sr),d=o.getChannelData(0),i;for(i=0;i<n;i++)d[i]=q[c+f+i];for(i=0;i<f;i++){var k=i/f,j=n-f+i;d[j]=d[j]*Math.sqrt(1-k)+q[c+i]*Math.sqrt(k);}
+    S.murmur.stop();S.murmur=loopInto(o,N.crowd);});},true);
   S.horn=makeBuf(0.42,0.7,function(d,n,sr){for(var i=0;i<n;i++){var t=i/sr;d[i]=(Math.sign(Math.sin(6.283*415*t))*0.5+Math.sign(Math.sin(6.283*523*t))*0.4)*Math.min(1,t*90)*Math.min(1,(0.42-t)*30)*(t>0.13&&t<0.19?0:1);}});
   S.splash=makeBuf(0.6,0.8,function(d,n,sr){var a=0;for(var i=0;i<n;i++){var t=i/sr;a+=((Math.random()*2-1)-a)*(0.35-0.3*t/0.6);d[i]=a*Math.min(1,t*30)*Math.exp(-t*6);}});
   S.bark=makeBuf(0.2,0.9,function(d,n,sr){var a=0;for(var i=0;i<n;i++){var t=i/sr,f=430+260*Math.sin(Math.min(1,t*9)*3.14);a+=((Math.random()*2-1)-a)*0.4;d[i]=(Math.sin(6.283*f*t)*0.7+Math.sin(6.283*f*2.1*t)*0.4+a*0.7)*Math.sin(Math.min(1,t/0.17)*3.14);}});
@@ -5015,7 +5066,10 @@ function playBuf(buf,vol,rate,pan,echo,delay){
   var s=audioCtx.createBufferSource(),g=audioCtx.createGain(),p=panNode(echo?snd.echo:masterGain);
   s.buffer=buf;s.playbackRate.value=rate||1;g.gain.value=vol;if(p.pan)p.pan.value=clamp(pan||0,-1,1);
   s.connect(g);g.connect(p);if(echo&&echo<1){var d=gainNode(vol*(1-echo));s.connect(d);}
-  s.start(audioCtx.currentTime+(delay||0));
+  s.start(audioCtx.currentTime+(delay||0));return s;
+}
+function hearVoice(e,k){ /* somebody in the street: louder when close, from the side they are on */
+  var h=hearFrom(e.x,e.y,40);if(h.near<=0)return;withClip(e.id,function(b){playBuf(b,SOUND_MIX.people*k*h.near*h.near,0.95+Math.random()*0.1,h.pan);});
 }
 /* ---- hooves: four beats at a walk, two at a trot, a rolling run at a gallop ---- */
 var GAITS=[[0,0.25,0.5,0.75],[0,0.07,0.5,0.57],[0,0.13,0.3,0.42]];
@@ -5087,7 +5141,7 @@ function soundFrame(dt,t){
     else snd.nextBell=8;}
   /* the street */
   var en=LIFE.engine||0,mine=state.veh&&state.veh.kind!=='boat';if(mine){en=1;LIFE.eng={x:state.dx,y:state.s-CITY_S0,t:state.veh.kind==='moto'?LK.moto:LK.taxi,v:Math.abs(state.speed)};}to(N.engine,isCity()&&en>0?SOUND_MIX.engine*en*en:0,0.25);if(LIFE.eng&&en>0){var eh=hearFrom(LIFE.eng.x,LIFE.eng.y,90);setPan(snd.engPan,eh.pan);snd.eng.playbackRate.setTargetAtTime((LIFE.eng.t===LK.moto?1.15:0.75)+LIFE.eng.v*0.075,now,0.2);}
-  to(N.crowd,isCity()&&town?SOUND_MIX.crowd*clamp((LIFE.crowd||0)/9,0,1):0,0.8);
+  to(N.crowd,isCity()&&town?SOUND_MIX.crowd*clamp((LIFE.crowd||0)/14,0,1)*(state.mission.talk?0.35:1):0,0.8);
   snd.nextBeast=(snd.nextBeast||5)-step;if(snd.nextBeast<0&&isCity()){snd.nextBeast=3+Math.random()*7;
     if(h>4.6&&h<6.6&&Math.random()<0.5&&!high)playBuf(snd.crow,SOUND_MIX.animals*0.22,0.92+Math.random()*0.16,Math.random()*1.6-0.8,0.75);
     else{var an=LIFE.list.filter(function(a){return a.t>=LK.dog&&a.t<=LK.goat;}),ac=an[Math.floor(Math.random()*an.length)];if(ac){var ah=hearFrom(ac.x,ac.y,ac.t===LK.hen?25:80),av=SOUND_MIX.animals*ah.near*ah.near;if(av>0.004){
@@ -6479,7 +6533,8 @@ function handleSimEvents(){
     }else if(e.type==='oar'){if(snd)playBuf(snd.splash,0.2+Math.random()*0.08,0.9+Math.random()*0.25,Math.random()*0.3-0.15);var ox=state.dx,oz=-state.s;[-1,1].forEach(function(k){spawnParticles(ox+Math.cos(state.rel)*k*2.2,LAKE_Y+0.1,oz+Math.sin(state.rel)*k*2.2,3,0xdff0f8,0.7,1.3,0.45,5);});
     }else if(e.type==='scrape'){thump(0.3);
     }else if(e.type==='barahi'){showBanner('Tal Barahi','ताल बाराही · the temple on the lake');if(snd)playBuf(snd.temple,0.5,1,0,0.4);
-    }else if(e.type==='say'){var ln=LIFE.say&&LIFE.say.line,bb=$('bubble');if(ln){bb.firstElementChild.textContent=ln[0];bb.lastElementChild.textContent=ln[1];}
+    }else if(e.type==='voice'){hearVoice(e,0.55);
+    }else if(e.type==='say'){hearVoice(e,1);var ln=LIFE.say&&LIFE.say.line,bb=$('bubble');if(ln){bb.firstElementChild.textContent=ln[0];bb.lastElementChild.textContent=ln[1];}
     }else if(e.type==='hi'){tone(523.25,0.3,'sine',0.07);tone(659.25,0.4,'sine',0.06,null,0.1);
     }else if(e.type==='honk'){var hk=hearFrom(e.x,e.y,120);if(snd)playBuf(snd.horn,0.16+hk.near*0.3,e.big?0.62:1+Math.random()*0.15,hk.pan);
     }else if(e.type==='namaste'){

@@ -1,6 +1,6 @@
 # Makes the spoken lines, once, on your own computer. Nothing here runs inside the game.
 #   python3 -m venv v && v/bin/pip install piper-tts numpy
-#   v/bin/python tools/voices.py lines.json NEPALI.onnx ENGLISH.onnx voices/talk.js
+#   v/bin/python tools/voices.py tools/lines.json NEPALI.onnx ENGLISH.onnx voices/talk.js
 # lines.json is a list of [id, who, text]. Nepali voice: Piper "ne-google-medium", trained on OpenSLR 43 (CC BY-SA 4.0).
 # English voice: Piper "en-us-libritts-high", trained on LibriTTS (CC BY 4.0). Needs ffmpeg.
 # To use a real recording instead, put its mp3 (mono) in place of a line: see REAL below.
@@ -41,7 +41,7 @@ for id_,who,text in json.load(open(LINES)):
         a=say(ne,text,sp,.96);out[id_+tag]=run(a,sr,shift(sr,k)+','+WARM,enc=MP3)
     n+=1
 # the sound of a busy street: many of them at once, softened, so you hear people and not words
-rs=np.random.RandomState(4);L=22050*21;mix=np.zeros(L+22050*8,np.float32);T=[t for _,w,t in json.load(open(LINES)) if w not in('trekker','you')]
+rs=np.random.RandomState(4);L=22050*21;mix=np.zeros(L+22050*8,np.float32);T=[t for _,w,t in json.load(open(LINES)) if w not in('trekker','you','kid')]
 for i in range(74):
     k=[1,1,.98,.72,.76,.7,1.15][rs.randint(7)];a=run(say(ne,T[rs.randint(len(T))],rs.randint(18),.95+rs.rand()*.2,.8),sr,shift(sr,k)+',lowpass=f=%d'%(1100+rs.randint(1500)))
     s=rs.randint(L);mix[s:s+len(a)]+=a[:len(mix)-s]*(.25+rs.rand()*.75)
