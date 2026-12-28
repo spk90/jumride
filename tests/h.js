@@ -22,7 +22,7 @@ exports.open=async(o={})=>{
     window.T=0;
     window.step=(n,draw=true)=>{const g={};N.forEach(k=>g[k]=__g[k]);const st=g.state;for(let i=0;i<n;i++){T+=1/60;if(st.mode==='playing'){g.updatePlaying(1/60,T);g.handleSimEvents();if(draw)g.updateHUD(1/60)}g.dayFrame(1/60);g.missionFrame(1/60);
       if(draw){g.animateAvatar(1/60,T);g.placeAvatar(1/60,T,false);g.netFrame(1/60,T);g.updateAmbient(1/60,T);g.updateParticles(1/60);__e('heroFrame')(1/60,T);g.updateCamera(1/60,T)}}
-      if(draw&&draw!=='move'){g.cullChunks(st.s);for(let i=0;i<20;i++)g.runTileJobs(8);g.renderer.render(g.scene,g.camera)}
+      if(draw&&draw!=='move'){g.cullChunks(st.s);for(let i=0;i<20;i++)g.runTileJobs(8);__e('cloudFrame')(1/60);g.renderer.render(g.scene,g.camera)}
       return {mode:st.mode,x:+st.dx.toFixed(1),y:+(st.s-__g.CITY_S0).toFixed(1),v:+st.speed.toFixed(1),on:st.mounted,mis:st.mission.on,offer:st.mission.offer,err:document.getElementById('err').textContent,place:(document.getElementById('banner')||{}).textContent||''}};
     window.goTo=async(x,y,deg)=>{const g=__g,s=g.state;s.dx=x;s.s=y+g.CITY_S0;if(deg!==undefined)s.rel=deg*Math.PI/180;s.speed=0;s.camYaw=-s.rel;
       if(g.CITY.tl){await new Promise(r=>g.loadMaps(g.filesNear(x,y,1000),r));g.settleTiles(560,900)}

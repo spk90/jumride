@@ -176,10 +176,10 @@ THREE.ShaderChunk.fog_fragment=THREE.ShaderChunk.fog_fragment.replace('float fog
 function rawCol(h){return new THREE.Color().setHex(h,THREE.LinearSRGBColorSpace);}
 var skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
   uniforms:{top:{value:rawCol(0x3d7fb8)},mid:{value:rawCol(0x9fcbe4)},bot:{value:rawCol(0xf2ddba)},
-    eve:{value:0},sun:{value:new THREE.Vector3(0,0,-1)},cloud:{value:null},uT:{value:0}},
+    eve:{value:0},soft:{value:0},sun:{value:new THREE.Vector3(0,0,-1)},cloud:{value:null},uT:{value:0}},
   vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);gl_Position.z=gl_Position.w;}',
   fragmentShader:'uniform vec3 top;uniform vec3 mid;uniform vec3 bot;uniform float eve;uniform vec3 sun;uniform sampler2D cloud;uniform float uT;varying vec3 vP;'
-   +'uniform vec3 fog;uniform vec3 lo0;uniform vec3 lo1;uniform vec3 md0;uniform vec3 md1;uniform vec3 dtop;uniform vec3 glow;uniform vec3 cloud0;uniform vec3 cloud1;uniform float stars;uniform vec3 moon;uniform vec2 airMist;'
+   +'uniform vec3 fog;uniform vec3 lo0;uniform vec3 lo1;uniform vec3 md0;uniform vec3 md1;uniform vec3 dtop;uniform vec3 glow;uniform vec3 cloud0;uniform vec3 cloud1;uniform float stars;uniform vec3 moon;uniform vec2 airMist;uniform float soft;'
    +'void main(){vec3 d=normalize(vP);float h=d.y;vec3 c=h>0.10?mix(mid,top,smoothstep(0.10,0.45,h)):mix(bot,mid,smoothstep(-0.05,0.10,h));'
    +'if(eve>.5){float s=max(dot(d,sun),0.);float az=dot(normalize(d.xz),normalize(sun.xz))*.5+.5;'
    +'c=mix(fog,mix(lo0,lo1,az*az),smoothstep(-.02,.06,h));c=mix(c,mix(md0,md1,az*az),smoothstep(.05,.27,h));c=mix(c,dtop,smoothstep(.2,.75,h));'
@@ -191,7 +191,7 @@ var skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:fa
      +'c+=stars*step(.988,r)*smoothstep(.42,.05,length(f))*(.55+.45*sin(uT*2.+r*900.))*smoothstep(.02,.25,h)*vec3(.95,.96,1.);'
      +'float m=dot(d,moon);c+=stars*(vec3(1.,.98,.90)*smoothstep(.99935,.9996,m)+vec3(.30,.36,.55)*pow(max(m,0.),180.)*.6);}'
    +'vec2 u=d.xz/(max(h,0.)+.16);u=vec2(u.x*.8+u.y*.35,u.y*.8-u.x*.35)*vec2(.10,.26)+vec2(uT*.0012,0.);'
-   +'float n=texture2D(cloud,u).r*.62+texture2D(cloud,u*2.9+.3).r*.38;float k=smoothstep(.44,.66,n)*smoothstep(.03,.17,h);'
+   +'float n=texture2D(cloud,u).r*.62+texture2D(cloud,u*2.9+.3).r*.38;float k=smoothstep(.44,.66,n)*smoothstep(.03,.17,h)*(1.-.6*soft);'
    +'vec3 cc=mix(cloud0,cloud1,.25+.75*az*az);cc+=glow*pow(s,10.)*.5;c=mix(c,cc,k*.8);'
    +'float up=smoothstep(-.03,.02,sun.y);c=mix(c,mix(vec3(1.,.78,.46),vec3(1.,.96,.84),smoothstep(.02,.22,sun.y)),smoothstep(mix(.9983,.9989,smoothstep(.02,.3,sun.y)),mix(.9987,.9993,smoothstep(.02,.3,sun.y)),s)*up);c+=vec3(1.,.8,.5)*pow(s,900.)*.6*up;}'
    +'c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.99,78.23)))*43758.5)-.5)/200.;gl_FragColor=vec4(c,1.0);}'});   /* a grain too fine to see, against stripes in the soft colours */
@@ -687,7 +687,7 @@ function buildSunsetRiver(){
 var rangeMesh=null,rangeTex=null;
 function buildRange(){
   if(!rangeTex){rangeTex={};['peaks','hills'].forEach(function(k){
-    var im=new Image(),t=rangeTex[k]=new THREE.Texture(im);t.colorSpace=THREE.NoColorSpace;t.anisotropy=4;im.onload=function(){t.needsUpdate=true;};im.src=MAPS.peaks[k];});}
+    var im=new Image(),t=rangeTex[k]=new THREE.Texture(im);t.colorSpace=THREE.NoColorSpace;t.anisotropy=4;im.onload=function(){t.needsUpdate=true;SOFT.zone=null;};im.src=MAPS.peaks[k];});}
   rangeMesh=new THREE.Group();
   [['peaks',-50,50,21.5],['hills',50,310,21.5]].forEach(function(q){
     var n=Math.ceil((q[2]-q[1])/2.5),pos=[],uv=[],idx=[],i;
@@ -6225,7 +6225,7 @@ function startScene(idx,opt){
   state.camYaw=Math.atan2(-_p2.x,-_p2.z);
   placeAvatar(0.016,0,true);
   posAt(state.s,state.dx,_p);
-  CAM.set=false;CAM.ease=opt.begin?1.6:0;state.waveT=0;if(!opt.begin)camPos.set(_p.x+Math.sin(state.camYaw)*11,groundY(state.s,isCity()?state.dx:0)+4.6,_p.z+Math.cos(state.camYaw)*11);
+  CAM.set=false;CAM.snap=!opt.begin;CAM.ease=opt.begin?1.6:0;state.waveT=0;if(!opt.begin)camPos.set(_p.x+Math.sin(state.camYaw)*11,groundY(state.s,isCity()?state.dx:0)+4.6,_p.z+Math.cos(state.camYaw)*11);
   if(opt.mission){state.mission.on=true;state.mounted=!!opt.mounted;if(isTown())resetHorse();else if(state.mounted)state.dx=0.9;missionLook(false);}
   if(idx===5&&!opt.mission){state.mission.on=true;storyGoal();}      /* the story is there from the start, only on the map */
   if(opt.on){state.mounted=true;setMountUI();}                        /* arrive in the saddle */
@@ -6839,6 +6839,7 @@ window.addEventListener('keydown',function(e){
   if(travelling&&(e.code==='Enter'||e.code==='Space')){e.preventDefault();travelling.skip();return;}
   if(e.code==='KeyI'){if(!e.repeat)togglePhoto();return;}
   if(e.code==='KeyF'){toggleFps();return;}
+  if(e.code==='KeyK'&&!e.repeat&&isSunset()){toggleClouds();return;}
   if(e.code==='KeyU'){if(!e.repeat)setMuted(!muted);return;}
   if(e.code==='KeyV'){toggleEyes();return;}
   if(e.code==='KeyN'){initAudio();greet();return;}
@@ -7412,6 +7413,7 @@ function updateCamera(dt,t){
     _look.set(_p.x-Math.sin(vy)*ahead,gy+(isAlpine()?foot?3.6:4.8:foot?1.55:2.0)+LOOK.pitch*9,_p.z-Math.cos(vy)*ahead);
     /* the camera is on a spring: it is carried along with you, and only the rest swings in softly behind */
     var mx=_p.x-CAM.x,my=gy-CAM.y,mz=_p.z-CAM.z,far=!CAM.set||mx*mx+mz*mz>36;CAM.x=_p.x;CAM.y=gy;CAM.z=_p.z;CAM.set=true;if(far){mx=my=mz=0;CAM.v.set(0,0,0);CAM.w.set(0,0,0);}
+    if(CAM.snap){CAM.snap=false;camPos.copy(_desired);camTarget.copy(_look);}   /* arriving somewhere: straight to its place, never through a wall */
     var carry=0.90;camPos.x+=mx*carry;camPos.z+=mz*carry;camPos.y+=my*0.6;camTarget.x+=mx;camTarget.z+=mz;camTarget.y+=my*0.6;
     var stiff=LOOK.idle<0.8?0.07:CAM.ease>0?0.55:0.20;CAM.ease=Math.max(0,CAM.ease-dt);
     spring(camPos,_desired,CAM.v,stiff,dt);spring(camTarget,_look,CAM.w,stiff*0.8,dt);
@@ -7557,6 +7559,26 @@ function autoQuality(){
   if(quality.level===3)sun.castShadow=false;
 }
 
+/* ---------- the soft clouds (js/clouds.js): when they show, and in how much detail ----------
+   They are the first thing to go: simple when the game first runs slowly, gone when it still does.
+   SOFT.hand is your own choice (K, or the button on the pause card): true, false, or null for by itself. */
+var SOFT={hand:null,hour:-9,zone:null,phone:matchMedia('(pointer:coarse)').matches};
+try{if(localStorage.getItem('jumride-clouds')==='off')SOFT.hand=false;}catch(e){}
+CLOUDS.init(THREE,renderer,scene,{cloud0:DAY.cloud0,cloud1:DAY.cloud1,fog:DAY.fog,glow:AIR.glow,sun:AIR.sun.value});
+function softTier(){if(!isSunset()||SOFT.hand===false)return 0;var t=SOFT.phone?1:2;return SOFT.hand?t:Math.max(0,Math.min(t,2-quality.level));}
+/* fewer clouds in the morning, more after noon, as it really is there; js/clouds.js keeps the great peaks in sight */
+function softEnv(){
+  var h=worldClock.hour,t=softTier(),z=PATH&&PATH.ch,far=Math.abs(h-SOFT.hour),jump=z!==SOFT.zone||Math.min(far,24-far)>0.12;SOFT.hour=h;SOFT.zone=z;
+  return {on:t>0,tier:t,jump:jump,sun:SUN_LIGHT,cover:0.38+0.06*smooth(9,14,h)*(1-smooth(17,20,h)),low:2.5,high:4.7,peaks:rangeMesh&&rangeTex?rangeTex.peaks:null,hills:rangeMesh&&rangeTex?rangeTex.hills:null};
+}
+function cloudFrame(dt){CLOUDS.frame(softEnv(),dt);skyMat.uniforms.soft.value=CLOUDS.dome.visible?CLOUDS.dome.material.uniforms.show.value:0;}
+function toggleClouds(){
+  SOFT.hand=softTier()===0;try{localStorage.setItem('jumride-clouds',SOFT.hand?'on':'off');}catch(e){}
+  showToast(SOFT.hand?'Soft clouds on':'Soft clouds off');cloudLabel();
+}
+function cloudLabel(){$('cloudBtn').textContent='Soft clouds: '+(softTier()?'on':'off');}
+$('cloudBtn').addEventListener('click',toggleClouds);
+
 /* ---------- FPS counter: the real frame rate on this device ---------- */
 var fpsEl=$('fps'),fpsFrames=0,fpsLast=performance.now(),fpsShown=true;
 function toggleFps(){
@@ -7605,7 +7627,7 @@ function frame(){
     autoQuality(dt);
     cullTimer-=dt;
     if(cullTimer<=0){cullTimer=0.3;cullChunks(state.s);}
-    renderer.render(scene,camera);
+    cloudFrame(dt);renderer.render(scene,camera);
     updateFps();
   }catch(err){
     showErr(err&&err.message?err.message:String(err));
@@ -7623,6 +7645,7 @@ function boot(){
     function(){settleTiles(TILE.detail,TILE.ground);COVER.step('near');},
     function(next){var t=setTimeout(go,2500);function go(){if(!t)return;clearTimeout(t);t=0;COVER.step('people');next();}loadMap('voices',go,true);return true;},
     function(){refreshMenu();pickLook(LOOKS.pick,LOOKS.tint,true);placeAvatar(0.016,0,true);for(var i=0;i<30;i++)heroFrame(0.05,0);snapTitleCamera();cullChunks(state.s);renderer.compile(scene,camera);COVER.step('light',0.5);},
+    function(){CLOUDS.fill(softEnv());cloudFrame(0);},
     function(){ /* look once all the way round: pictures and shapes go to the graphics card now, not in the middle of a ride */
       var q=camera.quaternion.clone(),i;if(!window.SKIP_WARM)for(i=1;i<4;i++){camera.rotateOnWorldAxis(new THREE.Vector3(0,1,0),Math.PI/2);renderer.render(scene,camera);}camera.quaternion.copy(q);camera.updateMatrixWorld();renderer.render(scene,camera);COVER.step('light');},
     function(){var l=$('loading');l.classList.add('off');setTimeout(function(){l.classList.add('gone');},1000);
