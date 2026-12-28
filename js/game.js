@@ -1800,7 +1800,7 @@ function* detailTile(t){
     for(var z=1.4;z<l-1.2;z+=3+r()*3){if(r()<0.35)continue;var x=lerp(a[0],e[0],z/l)+b.nr[0]*0.62,y=lerp(a[1],e[1],z/l)+b.nr[1]*0.62;if(nearestStreet(x,y).d<1.6)continue;bd.position.set(x,cityY(x,y)+0.04,-(y+CITY_S0));bd.rotation.set(0,Math.atan2(b.nr[0],-b.nr[1]),0);bd.updateMatrix();bit[Math.floor(r()*4)].push(bd.matrix.clone());}});
   t.bits=[];bit.forEach(function(q,k){if(!q.length)return;var m=new THREE.InstancedMesh(TM.bitsG[k],TM.bits,q.length);q.forEach(function(z,i){m.setMatrixAt(i,z);});m.computeBoundingSphere();show(m);t.bits.push(m);});yield;
   /* trees: full ones near you, a crown each from farther away */
-  var tr=t.trees.filter(function(q){return Math.hypot(q[0]-CITY_START[0],q[1]-CITY_START[1]-12)>26&&Math.hypot(q[0]-firstSpot()[0]-6,q[1]-firstSpot()[1]-4)>21&&!C.taken.some(function(k){return Math.hypot(k[0]-q[0],k[1]-CITY_S0-q[1])<k[2]+1.5;});});
+  var near={},TE=CITY_DATA.tile-1.75,tr=t.trees.filter(function(q){return q[0]-t.x>1.75&&q[0]-t.x<TE&&q[1]-t.y>1.75&&q[1]-t.y<TE&&Math.hypot(q[0]-CITY_START[0],q[1]-CITY_START[1]-12)>26&&Math.hypot(q[0]-firstSpot()[0]-6,q[1]-firstSpot()[1]-4)>21&&!C.taken.some(function(k){return Math.hypot(k[0]-q[0],k[1]-CITY_S0-q[1])<k[2]+1.5;})&&spaced(near,q[0],q[1],3.5);});   /* never two trunks closer than 3.5 m, across tile edges too */
   t.cols=tr.map(function(q){return {s:q[1]+CITY_S0,dx:q[0],r:0.4};});yield;
   if(tr.length){
     var d=new THREE.Object3D(),c=new THREE.Color(),seg={},far=[[],[]],tints=[0xffffff,0xf4ecc0,0xe2f0c8];
