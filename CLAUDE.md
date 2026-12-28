@@ -68,7 +68,7 @@ A momo seller sends you to a grandfather who never reached base camp. He gives y
 
 Step 13 also holds: waterfalls, big hills, stone steps, wooden and stone homestays, trekkers, tourists and locals walking both ways, chickens; homestays as save points (rest, eat dal bhat, the game saves, you wake to a new view); snow that starts to fall near the top; danger from Himalayan black bears and snow leopards (tigers do not live up there).
 
-## What exists today (version 28)
+## What exists today (version 29)
 
 - Step 1, done: Pokhara is 6.4 by 6.4 km at true size, with 25,688 houses and 316 km of roads and paths: the whole of Fewa Lake, Damside, the Peace Pagoda, Khapaudi, Pame and Sarangkot. It is cut into 64 map files and loaded near the player only.
 - Step 2, done: the full 86 km line. In Pokhara the trail follows Lakeside road, Hallan Chowk and the road to Zero Kilometer. Then three real stretches on the way: Nayapul to Birethanti, the Jhinu bridge to Chhomrong, and the Sanctuary up to ABC. A travel card covers the gaps.
@@ -96,6 +96,7 @@ Step 13 also holds: waterfalls, big hills, stone steps, wooden and stone homesta
 - **Clearer ground** (v26): `closeUp(material,grass,amount)` adds grass blades and grit to tile ground, lanes and roads within 46 m (`closeTexture`, drawn once). `CARS=false` hides the parked cars, `TRAFFIC=false` the traffic: hidden, not deleted, and `tests/drive.js` still drives the car. `friendsWork()` hides the friend buttons on a plain website until there is a join code.
 - **Paragliding** (v27): a `wing` is one more kind in `PARK`. `state.fly` is the flight record (`h` height above the lake, `vz`, `bank`, `k` wing up, `on`, `down`), `flySim` moves it, `airAt` is the rising air (ridge wind and `THERMALS`), `wingDraw` and `flyingDraw` only draw. `footY()` and `altAt()` answer with the flight height. After landing the wing goes back to the hill (`wingHome`), and `callHorse()` (H, or E when nothing else is near) brings the horse. Test: `tests/fly.js`.
 - **Step 1, terrain** (v28): the land is real height data, not Perlin noise; noise only varies colour and snow patches. `SNOW_BASE` gives the rock shader the real height, so snow starts near 4,500 m on every map.
+- **Step 2, the road** (v29): `roadCurve` runs a centripetal Catmull-Rom curve through the mapped points (`r.c`), `levelRoads` smooths its height and levels the height grid under it at load (before houses are placed), `coverGround` lifts the road where ground would show through. `tests/map.js` can fail its first drawing-time check on a slow machine; `tests/voices.js` has a random crowd, so run it again before you believe one failure.
 
 ## How the code works
 

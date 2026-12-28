@@ -1159,7 +1159,6 @@ function loadCity(){
   if(CITY)return CITY;
   var D=CITY_DATA,C=CITY=ZONE.loaded={h:D.hz?unpackHeights(D):b64Array(Int16Array,D.h),k:D.kz?unpackKinds(D):D.k?b64Array(Uint8Array,D.k):null,ch:b64Array(Int16Array,D.ch),ck:D.ck?b64Array(Uint8Array,D.ck):null,mh:D.mh?b64Array(Int16Array,D.mh):null,mk:D.mk?b64Array(Uint8Array,D.mk):null,
     edges:{},houses:[],shops:[],inCell:{}};
-  if(D.b)D.b.forEach(function(r){addHouse(r,null);});
   /* streets: join the short map pieces into long smooth ribbons */
   var pcs=D.roads.map(function(r){var p=[];for(var i=2;i<r.length;i+=2)p.push([r[i]/5,r[i+1]/5]);return {k:r[0],w:r[1]/10,p:p};});
   var ends={};function kk(k,q){return k+':'+Math.round(q[0]*5)+','+Math.round(q[1]*5);}
@@ -1176,6 +1175,8 @@ function loadCity(){
         if(!best)break;best[0].used=true;line=line.concat(best[1].slice(1));}}
     C.roads.push({k:r.k,w:r.w,p:line});
   });
+  levelRoads();
+  if(D.b)D.b.forEach(function(r){addHouse(r,null);});   /* after the levelling, so houses stand on the final ground */
   /* the network: every bend is a node; find the way to the edge of town from all of them */
   var N=C.nodes=[],key={},segs=C.segs=[];
   function node(q){var k=kk(0,q);if(key[k]===undefined){key[k]=N.length;N.push({x:q[0],y:q[1],n:[],c:1e9,l:0,to:-1});}return key[k];}
@@ -1190,6 +1191,41 @@ function loadCity(){
 }
 function cellsOver(x0,y0,x1,y1,fn){for(var i=Math.floor(x0/20);i<=Math.floor(x1/20);i++)for(var j=Math.floor(y0/20);j<=Math.floor(y1/20);j++)fn(i*4096+j);}
 /* height of the ground, on exactly the triangles that are drawn */
+/* A road is a Catmull-Rom curve through its mapped points (centripetal, so it never loops), in steps of about 5 m. */
+function roadCurve(p){
+  var q=p.filter(function(a,i){return !i||Math.hypot(a[0]-p[i-1][0],a[1]-p[i-1][1])>0.3;}),n=q.length,o,i,k;if(n<3)return resample(p,5);
+  o=[q[0].slice(0,2)];
+  for(i=0;i<n-1;i++){
+    var b=q[i],c=q[i+1],a=q[i-1]||[2*b[0]-c[0],2*b[1]-c[1]],d=q[i+2]||[2*c[0]-b[0],2*c[1]-b[1]],l=Math.hypot(c[0]-b[0],c[1]-b[1]),
+      t1=Math.sqrt(Math.hypot(b[0]-a[0],b[1]-a[1])),t2=t1+Math.sqrt(l),t3=t2+Math.sqrt(Math.hypot(d[0]-c[0],d[1]-c[1])),m=Math.max(1,Math.ceil(l/5));
+    for(k=1;k<=m;k++){var t=lerp(t1,t2,k/m),r=[0,1].map(function(z){
+      var A=lerp(a[z],b[z],t/t1),B=lerp(b[z],c[z],(t-t1)/(t2-t1)),E=lerp(c[z],d[z],(t-t2)/(t3-t2));
+      return lerp(lerp(A,B,t/t2),lerp(B,E,(t-t1)/(t3-t1)),(t-t1)/(t2-t1));});o.push(r);}
+  }
+  for(k=0;k<3;k++)o=o.map(function(b,i){var a=o[i-1],c=o[i+1];return a&&c?[(a[0]+2*b[0]+c[0])/4,(a[1]+2*b[1]+c[1])/4]:b;});   /* takes the pinch out of tight bends */
+  return o;
+}
+/* The ground under a road is made level from side to side and smooth along the way; it runs back into the hill beside it. */
+function levelRoads(){
+  var D=CITY_DATA,C=CITY,q=D.q||50,nx=D.nx,ny=D.ny,g=D.g,W=new Float32Array(nx*ny),S=new Float32Array(nx*ny),M=new Float32Array(nx*ny),i,j,k,z;if(D.alpine)return;
+  C.roads.forEach(function(r){
+    if(r.k>1)return;var p=r.c=roadCurve(r.p),n=p.length,h=p.map(function(a){return bridgeAt(a[0],a[1])?null:cityY(a[0],a[1]);}),half=r.k?3:5.7,full=half+g*0.55,end=full+g*1.1,reach=Math.ceil(end/g);
+    for(z=0;z<3;z++){var o=h.slice();for(i=1;i<n-1;i++){if(h[i]===null)continue;var sum=0,w=0;for(j=-3;j<4;j++){var v=o[clamp(i+j,0,n-1)],e=4-Math.abs(j);if(v!==null){sum+=v*e;w+=e;}}h[i]=lerp(sum/w,o[i],i<3?1-i/3:n-1-i<3?1-(n-1-i)/3:0);}}
+    for(i=0;i<n;i++){if(h[i]===null||h[i]<0.8)continue;var ci=Math.round((p[i][0]-D.x0)/g),cj=Math.round((p[i][1]-D.y0)/g);
+      for(j=Math.max(1,cj-reach);j<=Math.min(ny-2,cj+reach);j++)for(k=Math.max(1,ci-reach);k<=Math.min(nx-2,ci+reach);k++){
+        var d=Math.hypot(D.x0+k*g-p[i][0],D.y0+j*g-p[i][1]);if(d>end)continue;
+        var a=1-smooth(full,end,d),b=a*a/(1+d*d*0.12),x=j*nx+k;W[x]+=b;S[x]+=b*h[i];if(a>M[x])M[x]=a;}}
+  });
+  for(i=0;i<W.length;i++)if(W[i]>0&&C.h[i]>0.6*q&&!(C.k&&C.k[i]===6))C.h[i]=Math.max(0.5*q,Math.round(lerp(C.h[i],S[i]/W[i]*q,M[i])));
+}
+/* where the ground between two rows of the road would still show through, the road is lifted over it */
+function coverGround(P,from,cols){
+  var rows=(P.length/3-from)/cols,i,c,u,v;
+  for(i=0;i<rows-1;i++)for(c=0;c<cols-1;c++){var a=(from+i*cols+c)*3,b=a+3,d=a+cols*3,e=d+3,up=0;
+    for(u=0;u<=1;u+=0.25)for(v=0;v<=1;v+=0.25){var x=lerp(lerp(P[a],P[b],u),lerp(P[d],P[e],u),v),y=-lerp(lerp(P[a+2],P[b+2],u),lerp(P[d+2],P[e+2],u),v)-CITY_S0,
+      s=u+v<=1?P[a+1]+(P[b+1]-P[a+1])*u+(P[d+1]-P[a+1])*v:P[e+1]+(P[d+1]-P[e+1])*(1-u)+(P[b+1]-P[e+1])*(1-v);up=Math.max(up,cityY(x,y)+0.05-s);}
+    if(up>0){up=Math.min(up,0.6);P[a+1]+=up;P[b+1]+=up;P[d+1]+=up;P[e+1]+=up;}}
+}
 function gridY(a,nx,ny,x0,y0,g,q,x,y){
   var u=clamp((x-x0)/g,0,nx-1.001),v=clamp((y-y0)/g,0,ny-1.001),i=Math.floor(u),j=Math.floor(v),k=j*nx+i;u-=i;v-=j;
   var a0=a[k],b=a[k+1],c=a[k+nx],d=a[k+nx+1];
@@ -1384,7 +1420,7 @@ function buildCityRoads(){
   if(tiled())return;
   var small={},big={},cols=[0,0x9a948a,0x9c835c,0xb9a98c].map(function(h){return new THREE.Color(h);});
   CITY.roads.forEach(function(r){
-    var vl=isValley(),p=resample(smoothLine(r.p,r.k<2?2:1),vl?2:5),T=360,o=[],cur=null,list=r.k===0?big:small,off=r.k===0?[-5.7,-2.8,0,2.8,5.7]:vl?[-r.w/2,-r.w/6,r.w/6,r.w/2]:[-r.w/2,0,r.w/2];
+    var vl=isValley(),p=r.c?resample(r.c,vl?2:5):resample(smoothLine(r.p,1),vl?2:5),T=360,o=[],cur=null,list=r.k===0?big:small,off=r.k===0?[-5.7,-2.8,0,2.8,5.7]:vl?[-r.w/2,-r.w/6,r.w/6,r.w/2]:[-r.w/2,0,r.w/2];
     /* cut long roads at tile edges, so tiles out of view cost nothing */
     p.forEach(function(q,i){var k=Math.floor(q[0]/T)+','+Math.floor(q[1]/T);if(!cur||cur.k!==k){if(cur)cur.p.push(q);cur={k:k,p:[q]};o.push(cur);}else cur.p.push(q);});
     var l0=0;o.forEach(function(c){if(c.p.length<2)return;l0=ribbon(list[c.k]=list[c.k]||newGeo(),c.p,off,r.k===0?0.1:(vl?0.1:r.k===1?0.07:0.045),r.k===0?1/36:0,r.k===0?null:cols[r.k],l0);});
@@ -1564,7 +1600,7 @@ function tileDist(t,x,y){var T=CITY_DATA.tile;return Math.hypot(Math.max(t.x-x,0
 function cutRoads(){
   var C=CITY,T=CITY_DATA.tile;
   C.roads.forEach(function(r){
-    var p=resample(smoothLine(r.p,r.k<2?2:1),5),cur=null,l=0;
+    var p=r.c||resample(smoothLine(r.p,r.k<2?2:1),5),cur=null,l=0;
     p.forEach(function(q,i){if(i)l+=Math.hypot(q[0]-p[i-1][0],q[1]-p[i-1][1]);var t=tileAt(q[0],q[1]);
       if(cur&&cur.t!==t)cur.p.push(q);
       if(!cur||cur.t!==t){cur={t:t,k:r.k,w:r.w,p:[q],l:l};if(t)t.roads.push(cur);}else cur.p.push(q);});
@@ -1659,6 +1695,7 @@ function blacktop(big,walk,p,l0){
     a=p[Math.max(0,i-1)];b=p[Math.min(n-1,i+1)];tx=b[0]-a[0];ty=b[1]-a[1];m=Math.hypot(tx,ty)||1;q=p[i];if(i)l+=Math.hypot(q[0]-p[i-1][0],q[1]-p[i-1][1]);
     [-L[i],-Math.min(2.8,L[i]*.6),0,Math.min(2.8,Rr[i]*.6),Rr[i]].forEach(function(o,c){var x=q[0]+ty/m*o,y=q[1]-tx/m*o;big.P.push(x,cityY(x,y)+0.1,-(y+CITY_S0));big.N.push(0,1,0);big.U.push((o+5.7)/11.4,l/36);
       if(i<n-1&&c<4){var e=b0+i*5+c;big.I.push(e,e+1,e+5,e+1,e+6,e+5);}});
+    if(i===n-1)coverGround(big.P,b0,5);
     for(s=0;s<2;s++)if(i<n-1&&W[s][i]&&W[s][i+1]){ /* kerb stones, then paving */
       var r=p[i+1],c2=p[Math.min(n-1,i+2)],ux=c2[0]-q[0],uy=c2[1]-q[1],um=Math.hypot(ux,uy)||1,sg=s?1:-1,E=walk.P.length/3,len=Math.hypot(r[0]-q[0],r[1]-q[1]);
       [[q,ty/m,-tx/m,l],[r,uy/um,-ux/um,l+len]].forEach(function(h){[[5.85,0,0],[5.85,0.2,0.1],[6.05,0.2,0.2],[7.7,0.2,1],[7.75,-0.1,1]].forEach(function(z,j){var x=h[0][0]+h[1]*sg*z[0],y=h[0][1]+h[2]*sg*z[0];
@@ -1691,7 +1728,7 @@ function* detailTile(t){
   for(i=0;i<t.roads.length;i++){var q=t.roads[i];if(q.p.length<2)continue;var p=hilly?resample(q.p,2.5):q.p,w=q.w;
     if(q.k===0)blacktop(big,walk,p,q.l);
     else if(q.k===1&&inPokhara()&&(inPoly(ESTATE,p[p.length>>1][0],p[p.length>>1][1])||inPoly(ESTATE,(p[0][0]+p[1][0])/2,(p[0][1]+p[1][1])/2)))ribbon(small,p,[-w/2,-w/6,w/6,w/2],0.075,0,cols[3],q.l);   /* the drive of the palace */
-    else ribbon(q.k===1?tar:small,p,hilly||q.k===1?[-w/2,-w/6,w/6,w/2]:[-w/2,0,w/2],hilly?0.1:q.k===1?0.075:0.045,q.k===1?1/18:0,q.k===1?null:cols[q.k],q.l);
+    else{var from=tar.P.length/3;ribbon(q.k===1?tar:small,p,hilly||q.k===1?[-w/2,-w/6,w/6,w/2]:[-w/2,0,w/2],hilly?0.1:q.k===1?0.075:0.045,q.k===1?1/18:0,q.k===1?null:cols[q.k],q.l);if(q.k===1)coverGround(tar.P,from,4);}
     if((n+=p.length)>160){n=0;yield;}}
   yield;
   if(small.I.length)show(new THREE.Mesh(geoOf(small),TM.lane)).renderOrder=1;
