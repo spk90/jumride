@@ -68,7 +68,7 @@ A momo seller sends you to a grandfather who never reached base camp. He gives y
 
 Step 13 also holds: waterfalls, big hills, stone steps, wooden and stone homestays, trekkers, tourists and locals walking both ways, chickens; homestays as save points (rest, eat dal bhat, the game saves, you wake to a new view); snow that starts to fall near the top; danger from Himalayan black bears and snow leopards (tigers do not live up there).
 
-## What exists today (version 23)
+## What exists today (version 24)
 
 - Step 1, done: Pokhara is 6.4 by 6.4 km at true size, with 25,688 houses and 316 km of roads and paths: the whole of Fewa Lake, Damside, the Peace Pagoda, Khapaudi, Pame and Sarangkot. It is cut into 64 map files and loaded near the player only.
 - Step 2, done: the full 86 km line. In Pokhara the trail follows Lakeside road, Hallan Chowk and the road to Zero Kilometer. Then three real stretches on the way: Nayapul to Birethanti, the Jhinu bridge to Chhomrong, and the Sanctuary up to ABC. A travel card covers the gaps.
@@ -89,6 +89,9 @@ Step 13 also holds: waterfalls, big hills, stone steps, wooden and stone homesta
 - **First person** (v22): `state.eyes`, `eyesOn`, `eyesCamera`; `LOOK` is where the eyes point (drag, or the mouse after a click). V or VIEW. Test: `tests/nav.js`.
 - **Voices** (v23): `voices/talk.js` holds every spoken line as a small recording; `tools/lines.json` is the list and `tools/voices.py` makes the file. In the game: `withClip`, `sayAloud` (the story), `hearVoice` (the street, by distance and side). Who says what: `LINES`, `CHATS` (people talking to each other) and `CALLS` (sellers). A new line needs a new recording; `tests/voices.js` checks that none is missing. Never a live voice service.
 - **Busy Lakeside** (v23): `lakeside()` is true in the streets beside the lake; there `lifeWant` asks for more people, fewer when the game had to lower its detail.
+- **Cafes** (v24): 20 along the real shore north of the palace grounds, five shapes and eight made-up names (`CAFES`, `cafeShapes`, `cafeSpots`, `buildCafes`, `cafeGuests`). Guests are the seated kinds `sitm` and `sitw`.
+- **Floors** (v24): `addFloor` adds a deck, room or ramp above the ground; `floorSim` keeps `state.foot`, and `footY()` is where you stand. A wall with `hoof` stops only horses and wheels; one with `z0,z1` counts only on that floor. Test: `tests/floors.js`.
+- **Houses** (v24): never more than three floors, brick, ochre or whitewash, tiled roofs, carved wooden windows.
 
 ## How the code works
 
