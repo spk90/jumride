@@ -40,6 +40,13 @@ A momo seller sends you to a grandfather who never reached base camp. He gives y
 - The full-screen map shows all of Nepal. Everything outside the Pokhara and Annapurna region is locked and grayed out.
 - Horse, car and motorbike icons show where you left them.
 
+## The direction now (28 December)
+- New work goes into Pokhara. The whole story to Annapurna Base Camp stays in the game. The old Kathmandu, Everest and sunset rides are hidden: add `#all` to the address to see them.
+- It must not feel like a kids' game: nothing is painted on the road, no big arrow, no mission card. Directions live on the map, like on a phone.
+- Players start anywhere they want. First person and third person. Paragliding from Sarangkot. A busy, talking Lakeside with small 3D cafes.
+- No traffic (`TRAFFIC=false` in js/game.js) and no modern buildings: brick, tiled roofs, carved windows.
+- Then sujal's ten steps, one at a time, saying after each what was added, how to test it and what could break: 1 Perlin terrain, 2 spline road, 3 blended ground, 4 water, 5 Poisson scatter, 6 wind, 7 sky, 8 clouds, 9 character and reins, 10 streaming. Keep it above 30 FPS; simplify what is too heavy and say so.
+
 ## The plan
 
 | Step | What | It is done when |
@@ -61,7 +68,7 @@ A momo seller sends you to a grandfather who never reached base camp. He gives y
 
 Step 13 also holds: waterfalls, big hills, stone steps, wooden and stone homestays, trekkers, tourists and locals walking both ways, chickens; homestays as save points (rest, eat dal bhat, the game saves, you wake to a new view); snow that starts to fall near the top; danger from Himalayan black bears and snow leopards (tigers do not live up there).
 
-## What exists today (version 21)
+## What exists today (version 22)
 
 - Step 1, done: Pokhara is 6.4 by 6.4 km at true size, with 25,688 houses and 316 km of roads and paths: the whole of Fewa Lake, Damside, the Peace Pagoda, Khapaudi, Pame and Sarangkot. It is cut into 64 map files and loaded near the player only.
 - Step 2, done: the full 86 km line. In Pokhara the trail follows Lakeside road, Hallan Chowk and the road to Zero Kilometer. Then three real stretches on the way: Nayapul to Birethanti, the Jhinu bridge to Chhomrong, and the Sanctuary up to ABC. A travel card covers the gaps.
@@ -78,6 +85,8 @@ Step 13 also holds: waterfalls, big hills, stone steps, wooden and stone homesta
 - Step 13, homestays and saving, done: search for `HOMESTAYS AND SAVING`. `STORY.homes` lists them; `placeHomes` finds a flat spot, `buildHomes` adds porch, sign and host; `mission.rest` = {t, home} is the night's sleep. `saveRecord` is the one plain record that is saved: in localStorage, and on claude.ai also in the `db` capability under the player's own private path. Saved after every night, at the start of each stretch and after each story talk; `continueGame` and `putSave` bring it back. `tests/home.js` checks it.
 - Step 13, the trail, done: `buildSteps` lays stone slabs on the footpaths near the trail; `findFalls` lets water run down the real slopes and keeps the four best waterfalls you can see from the trail, `buildFalls` draws them. Search for `BEARS AND SNOW LEOPARDS`: `WILD.a` is one plain record (rest, look, chase, leave, gone), `WILD_AT` says where. Slow riding or standing still is safe; running gets you caught, and you wake at a homestay. `tests/wild.js` checks it.
 - All 13 steps are built. Left for the owner: a real test with a friend and on a phone, checking the Nepali lines, recording voices, and the later choice of a public website.
+- **The map as a phone** (v22): `openWorld` draws at once from memory (`landPic`, `townLayer`); the picture of all Nepal joins when it has loaded, and never blocks. `worldTap` picks a place, `navTo` sets `state.nav`, `navTurn` finds the next bend, `drawCityMap` turns with you. Without a chosen place the map leads to the next part of the story. `goPlace` starts you anywhere in Pokhara.
+- **First person** (v22): `state.eyes`, `eyesOn`, `eyesCamera`; `LOOK` is where the eyes point (drag, or the mouse after a click). V or VIEW. Test: `tests/nav.js`.
 
 ## How the code works
 

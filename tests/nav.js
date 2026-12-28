@@ -1,0 +1,18 @@
+// The map as a phone would use it: opens at once even when the internet is slow or gone, directions, starting anywhere, first person.
+const H=require('./h.js');(async()=>{let bad=0;const ok=(c,l)=>{console.log(c?'ok  ':'FAIL',l);if(!c)bad++};
+for(const [tag,w,h,net] of [['dk',1100,640,'ok'],['ph',390,740,'fail'],['side',740,360,'slow']]){const g=await H.open({w,h,touch:tag!=='dk'}),p=g.p,ev=(f,a)=>p.evaluate(f,a);
+ if(net!=='ok')await p.route(/maps\/(nepal|open)\./,async r=>{if(net==='fail')return r.abort();await new Promise(q=>setTimeout(q,6000));r.continue().catch(()=>{})});
+ const drawn=()=>ev(()=>{const c=document.getElementById('worldMap'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,s=new Set();for(let i=0;i<d.length;i+=4001*4)s.add(d[i]>>4<<8|d[i+1]>>4<<4|d[i+2]>>4);return s.size});
+ await g.step(3);await p.click('#startMapBtn');await p.waitForTimeout(250);ok(await ev(()=>document.getElementById('world').classList.contains('on'))&&await drawn()>12,tag+' '+net+': map opens at once from the front page');
+ const spot=(x,y)=>ev(([x,y])=>[__e('WX')(83.9575+x/98100),__e('WY')(28.2095+y/110830)],[x,y]);
+ await p.click('#worldClose');ok(await ev(()=>__g.state.mode==='title'),tag+' closes back to the front page');await p.click('#startMapBtn');await p.waitForTimeout(150);
+ let q=await spot(-870,3812);await p.mouse.click(q[0],q[1]);ok(await ev(()=>/Sarangkot/.test(document.getElementById('wcName').textContent)),tag+' picks Sarangkot');await p.click('#wcStart');await p.waitForFunction("__g.state.mode==='playing'",{timeout:60000});
+ let r=await g.step(30);ok(Math.hypot(r.x+870,r.y-3812)<60&&r.on&&!r.err,tag+' starts at Sarangkot '+r.x+','+r.y);
+ await p.click('#minimap');await p.waitForTimeout(200);ok(await ev(()=>__g.state.mode==='map'),tag+' small map opens the big one');q=[w/2,h*.36];await p.mouse.click(q[0],q[1]);await p.waitForTimeout(150);
+ const c=await ev(()=>[document.getElementById('wcName').textContent,document.getElementById('wcSub').textContent]);await g.shot('nav_'+tag);await p.click('#wcGo');r=await ev(()=>{const n=__g.state.nav,g=__g;return [g.state.mode,!!n,n&&g.routeFrom(n.x,n.y,1).left]});ok(r[0]==='playing'&&r[1]&&r[2]<200&&/km|m /.test(c[1]),tag+' directions '+c.join(', '));
+ r=await ev(async()=>{const g=__g,n=g.state.nav,b=g.nearestStreet(n.x,n.y),t=g.CITY.tip||[g.CITY.nodes[g.CITY.goal].x,g.CITY.nodes[g.CITY.goal].y];g.state.dx=t[0];g.state.s=t[1]+g.S0;step(2,false);return [g.state.nav,__e('navName()')]});ok(!r[0]&&/Momo/.test(r[1]),tag+' arriving ends the directions, the story is back: '+r[1]);
+ await p.click('#minimap');await p.waitForTimeout(100);await p.keyboard.press('Escape');ok(await ev(()=>__g.state.mode==='playing'),tag+' Escape closes');
+ await ev(()=>{__g.setHour(9)});await p.click('#viewBtn');await g.step(20);await g.shot('fp1_'+tag);ok(await ev(()=>{const s=__g.state,c=__g.camera.position;return __e('eyesOn()')&&Math.hypot(c.x-s.dx,c.z+s.s)<1}),tag+' first person on the horse');
+ await ev(()=>{__g.doE()});await g.step(90);r=await ev(()=>{const a=__g.state.rel;__e('lookBy')(100,0,.005);return [__g.state.mounted,__g.state.rel-a,__e('walkerG').visible]});await g.step(3);ok(!r[0]&&Math.abs(r[1]-.5)<.01&&!r[2],tag+' first person on foot turns you');
+ await p.click('#viewBtn');await g.step(20);ok(await ev(()=>!__e('eyesOn()')&&__g.camera.near===.1&&__e('walkerG').visible),tag+' and back to third person');ok(await ev(()=>document.getElementById('err').textContent===''),tag+' no errors');await g.close()}
+console.log(bad?'FAILED':'ALL PASS')})().catch(e=>{console.log('CRASH',e.message.slice(0,700));process.exit(1)})

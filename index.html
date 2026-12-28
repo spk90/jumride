@@ -83,8 +83,9 @@
   .iconBtn{pointer-events:auto;width:38px;height:38px;border-radius:10px;border:1px solid rgba(244,239,228,.2);background:rgba(10,22,32,.66);color:#f4efe4;font-size:15px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:inherit}
   .iconBtn:active{background:rgba(60,90,115,.85)}
   #mapBtn{width:auto;padding:0 13px;letter-spacing:.1em;font-size:12.5px}
-  #minimap{position:absolute;right:10px;bottom:calc(150px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:112px;height:132px;border-radius:10px;border:1px solid rgba(244,239,228,.2);background:rgba(10,22,32,.55)}
+  #minimap{position:absolute;right:10px;bottom:calc(150px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:140px;height:165px;border-radius:14px;border:2px solid rgba(255,255,255,.85);box-shadow:0 3px 14px rgba(10,15,25,.4);box-sizing:border-box;background:#e9e1cf;pointer-events:auto;cursor:pointer}
   #staminaWrap{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(118px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:min(300px,44vw);text-align:center}
+  #staminaWrap{transition:opacity .6s}#staminaWrap.rest{opacity:0!important}body.city #statsRow>.stat:first-child{display:none}
   #staminaWrap .lbl{font-size:10px;letter-spacing:.22em;font-weight:800;text-transform:uppercase;text-shadow:0 1px 4px rgba(0,0,0,.7);margin-bottom:4px}
   #staminaBar{height:8px;border-radius:4px;background:rgba(10,22,32,.55);border:1px solid rgba(244,239,228,.25);overflow:hidden}
   #staminaFill{height:100%;width:100%;transform-origin:left;background:linear-gradient(90deg,#3f9e4d,#a8d94e);border-radius:4px}
@@ -159,9 +160,9 @@
   #offerNo{flex:1;background:#eadfca;color:#4b3527;font-size:16px!important}#offerYes{flex:1.5;display:flex;align-items:center;justify-content:center;gap:12px;background:#1f8a4c;color:#fff;font-size:26px!important;animation:goPulse 1.1s ease-in-out infinite}
   @keyframes goPulse{50%{transform:scale(1.045);box-shadow:0 0 0 7px rgba(255,210,62,.65)}}
   #goArrow{display:none;position:absolute;left:50%;top:calc(12px + env(safe-area-inset-top,0px));margin-left:-46px;width:92px;height:92px;filter:drop-shadow(0 4px 10px rgba(40,15,0,.55))}
-  #goArrow svg{width:100%;height:100%}body.mission #goArrow{display:block}
+  #goArrow svg{width:100%;height:100%}body.mission:not(.city) #goArrow{display:block}
   #abcBtn{display:none;position:absolute;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top,0px));align-items:center;gap:8px;padding:6px 16px 6px 12px;min-height:52px;pointer-events:auto;cursor:pointer;border:2px solid rgba(255,214,120,.8);border-radius:14px;background:rgba(40,28,58,.72);color:#fff3d6;font:800 18px "Segoe UI",system-ui,sans-serif}
-  body.roam.asked #abcBtn{display:flex}body.roam #objective,body.mission #objective{visibility:hidden}
+  body.roam #objective,body.mission #objective{visibility:hidden}
   body.mission #minimap,body.roam #minimap{display:block}
   #osm{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(2px + env(safe-area-inset-bottom,0px));z-index:31;font:600 10.5px/1.4 system-ui,sans-serif;color:#fff6e6;background:rgba(10,18,26,.5);padding:1px 8px;border-radius:6px;text-decoration:none;white-space:nowrap}
   body.city #osm{display:block}#minimap.intro{animation:mapIn 3s ease-in-out}
@@ -172,6 +173,7 @@
   body.talking #controls,body.talking #staminaWrap,body.talking #toast,body.talking #mountBtn,body.talking #momoBtn,body.talking #banner,body.talking #abcBtn{display:none!important}
   @media (max-width:760px){body.roam #objective,body.mission #objective{display:none}#goArrow{left:27%;top:calc(108px + env(safe-area-inset-top,0px))}#abcBtn{top:calc(112px + env(safe-area-inset-top,0px))}}
   #goal{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));top:calc(84px + env(safe-area-inset-top,0px));display:flex;align-items:center;gap:10px;max-width:min(400px,62vw);padding:8px 12px;border-radius:14px;background:rgba(30,18,14,.66);color:#fff6e4;pointer-events:auto}
+  #goal.bag{background:none;padding:0}#goal.bag #goalIcon,#goal.bag div{display:none}
   #goal.wild{background:#a3281e;box-shadow:0 0 0 3px #ffd23e;animation:endTurn .5s ease-in-out 6 alternate}#goal.wild #photoBtn,#goal.wild #flagIcon{display:none}#goal.hidden,body.talking #goal,body.opening #goal,#goal .hidden{display:none}#goalIcon{font-size:26px}#goal b{display:block;font-size:16px;line-height:1.3}#goal small{display:block;font-size:13px;color:#ffdf9c}
   #photoBtn{padding:0;border:3px solid #f3e8ce;border-radius:4px;background:none;cursor:pointer;line-height:0;transform:rotate(-4deg)}#photoBtn img{width:56px;height:40px;object-fit:cover}#flagIcon svg{width:52px;height:auto;display:block}
   #talk{position:absolute;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(680px,94vw);box-sizing:border-box;padding:20px 64px 16px 24px;border-radius:20px;background:#fff8ea;color:#2c1a12;box-shadow:0 18px 50px rgba(20,10,10,.5);cursor:pointer;pointer-events:auto;z-index:8}
@@ -242,7 +244,7 @@
     #objective{order:3;flex-basis:100%;max-width:none;padding:6px 12px 8px}
     #objective .obj{font-size:13px}#objective .dist{display:inline;margin-left:8px}
     .stat{padding:6px 8px;font-size:13px}
-    #minimap{width:82px;height:98px;bottom:calc(196px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    #minimap{width:112px;height:132px;bottom:calc(196px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
     #staminaWrap{bottom:calc(104px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:36vw}
     .ctl.turn,.ctl.act{width:52px;height:56px}.ctl.big{width:62px;height:62px}
     .ctlGroup{gap:6px}#controls{padding:0 10px}
@@ -253,10 +255,14 @@
   #world button{width:52px;height:52px;border:0;border-radius:14px;background:rgba(255,252,242,.95);color:#3b2c1a;font:800 25px system-ui,sans-serif;box-shadow:0 2px 10px rgba(40,25,10,.35);cursor:pointer}
   #worldTop{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top))}
   #worldBtns{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(34px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+  #worldCard{position:absolute;left:max(12px,env(safe-area-inset-left));bottom:calc(30px + env(safe-area-inset-bottom,0px));width:min(360px,calc(100vw - 100px));box-sizing:border-box;padding:14px 16px;border-radius:16px;background:#fff;color:#22262b;box-shadow:0 6px 24px rgba(20,20,30,.3);font-family:system-ui,sans-serif}
+  #worldCard b{display:block;font-size:18px;line-height:1.25}#worldCard small{display:block;margin-top:3px;font-size:14px;color:#5a636e}#worldCard div{display:flex;gap:8px;flex-wrap:wrap}#world #worldCard button{flex:1;width:auto;height:46px;margin-top:11px;padding:0 14px;border-radius:23px;box-shadow:none;font:700 15px system-ui,sans-serif;white-space:nowrap;background:#e8f0fe;color:#1557b8}#world #worldCard #wcGo{background:#1a73e8;color:#fff}
+  #fadeNote{position:fixed;left:0;right:0;top:46%;text-align:center;color:#fff3dd;font:700 clamp(24px,5vw,38px) system-ui,sans-serif;opacity:0;transition:opacity .4s;pointer-events:none;z-index:41}#fadeNote.on{opacity:1}
   #worldNote{position:absolute;transform:translate(-50%,-100%);background:rgba(40,34,46,.92);color:#fff;font-weight:700;padding:9px 14px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}#worldNote.on{opacity:1}
   #worldCredit{position:absolute;left:10px;bottom:max(6px,env(safe-area-inset-bottom));font:600 11px system-ui,sans-serif;color:#4a3d2c;background:rgba(255,252,242,.75);padding:3px 8px;border-radius:8px}
   #loading{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:linear-gradient(#27406b,#d98a5a);color:#fff;font:600 17px system-ui,sans-serif;transition:opacity .6s}
   #loading b{font-size:34px}#loading.off{opacity:0;pointer-events:none}
+  body:not(.all) .old{display:none!important}
   .rideBtn[data-ride=vr],.rideBtn[data-ride=plane]{display:none} /* kept, not shown */
 </style>
 </head>
@@ -271,6 +277,7 @@
 <div id="world"><canvas id="worldMap"></canvas><div id="worldNote"></div>
   <div id="worldTop"><button id="worldClose" aria-label="Back to the ride">✕</button></div>
   <div id="worldBtns"><button id="worldIn" aria-label="Zoom in">+</button><button id="worldOut" aria-label="Zoom out">−</button><button id="worldMe" aria-label="Find me">◎</button><button id="worldAll" aria-label="All of Nepal">🇳🇵</button></div>
+  <div id="worldCard"><b id="wcName"></b><small id="wcSub"></small><div><button id="wcGo">Directions</button><button id="wcStart">Start here</button><button id="wcStop">Stop directions</button></div></div>
   <div id="worldCredit">© OpenStreetMap contributors · Overture Maps · Natural Earth</div></div>
 <div id="mapLayer" class="behind">
   <svg id="mapFallback" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Schematic map of Nepal showing the Kathmandu ride, the Pokhara to Annapurna Base Camp route, the Kathmandu to Everest route, and the future road to Mustang">
@@ -394,7 +401,7 @@
   <div id="night" class="hidden"><b id="nightNp" lang="ne">खेल सेभ भयो</b><small id="nightEn">Your game is saved. Sleep well.</small></div>
   <div id="ending" class="hidden"><img id="oldPhoto" alt="Grandfather's old photo"><div id="endTurn" aria-hidden="true"><span>◀</span><span>▶</span></div><div id="endSay" aria-live="polite"><b id="endNp" lang="ne"></b><small id="endEn"></small><button id="endAct" class="hidden">Tie the flag (E)</button></div></div>
   <div id="photoView" class="hidden" role="dialog" aria-label="Grandfather's photo"><figure><img id="photoImg" alt="An old photo of Fishtail seen from base camp"><figcaption>अन्नपूर्ण बेस क्याम्प</figcaption></figure></div>
-  <div id="fade"></div>
+  <div id="fade"></div><div id="fadeNote"></div>
   <button id="mountBtn" class="hidden">Ride (E)</button>
   <button id="momoBtn" class="hidden">Stop for momos (E)</button>
   <div id="staminaWrap">
@@ -434,8 +441,9 @@
     <button class="primary" id="resumeBtn">Keep riding</button>
     <button class="primary ghost" id="friendBtn">Ride with a friend</button>
     <button class="primary ghost" id="pauseSunsetBtn">Home screen</button>
-    <button class="primary ghost" id="pauseMapBtn">All rides &amp; chapters</button>
-    <button class="primary ghost" id="restartBtn">Restart this ride</button>
+    <button class="primary ghost" id="pauseStartBtn">Go somewhere else</button>
+    <button class="primary ghost old" id="pauseMapBtn">All rides &amp; chapters</button>
+    <button class="primary ghost" id="restartBtn">Start again</button>
   </div>
 </div>
 
@@ -460,7 +468,7 @@
     </div>
     <button class="primary" id="nextBtn">Next chapter</button>
     <button class="primary ghost" id="againBtn">Ride again</button>
-    <button class="primary ghost" id="endMapBtn">Back to the map</button>
+    <button class="primary ghost old" id="endMapBtn">Back to the map</button>
   </div>
 </div>
 
@@ -507,15 +515,16 @@
 
 <div class="overlay" id="sunsetStart">
   <div class="card">
-    <div class="route">Pokhara · before sunrise</div>
-    <h1>Ride into Pokhara</h1>
-    <p>The sun is about to find the mountains. Ride down to the lake and see who is awake.</p>
+    <div class="route">Trekking in Nepal</div>
+    <h1>Pokhara</h1>
+    <p>A lake, a hill, and the Annapurnas behind them. Ride, walk or row, and follow the story when you feel like it.</p>
     <button class="primary hidden" id="continueBtn">Continue</button>
     <button class="primary" id="sunsetRideBtn">Start riding</button>
     <button class="primary ghost" id="friendBtn2">Ride with a friend</button>
-    <button class="primary ghost" id="sunsetOnlyBtn">Sunset ride only</button>
-    <button class="primary ghost" id="sunsetMenuBtn">All rides &amp; chapters</button>
-    <p class="hint">W / ↑ walk or ride · ← → turn · S back · E gets on and off · Shift run or gallop · Space jump · V view · U sound · N namaste · C photo · F frame rate</p>
+    <button class="primary ghost" id="startMapBtn">Choose where to start</button>
+    <button class="primary ghost old" id="sunsetOnlyBtn">Sunset ride only</button>
+    <button class="primary ghost old" id="sunsetMenuBtn">All rides &amp; chapters</button>
+    <p class="hint">W / ↑ walk or ride · ← → turn · S back · E gets on and off · Shift run or gallop · Space jump · Drag to look · V first person · M map · N namaste · C photo · U sound · F frame rate</p>
   </div>
 </div>
 <a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
