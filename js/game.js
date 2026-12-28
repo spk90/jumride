@@ -640,17 +640,18 @@ function buildSunsetRoad(){
 }
 
 /* ---------- river that mirrors the evening sky ---------- */
-function riverMaterial(){
-  return new THREE.ShaderMaterial({uniforms:{uT:uTime,noise:{value:cloudNoise},sun:{value:SUN_SKY},fogC:DAY.fog,deep:DAY.water,wLo:DAY.wLo,wHi:DAY.wHi,sunC:DAY.sunC,moon:DAYN.moon,stars:DAYN.stars},
-    vertexShader:'varying vec2 vU;varying vec3 vW;void main(){vU=uv;vW=(modelMatrix*vec4(position,1.0)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.0);}',
-    fragmentShader:'uniform float uT;uniform sampler2D noise;uniform vec3 sun;uniform vec3 fogC;uniform vec3 deep;uniform vec3 wLo;uniform vec3 wHi;uniform vec3 sunC;uniform vec3 moon;uniform float stars;varying vec2 vU;varying vec3 vW;void main(){'
+function riverMaterial(edge){ /* edge: the bank shows through the shallow sides */
+  return new THREE.ShaderMaterial({transparent:!!edge,uniforms:{uT:uTime,noise:{value:cloudNoise},sun:{value:SUN_SKY},fogC:DAY.fog,deep:DAY.water,wLo:DAY.wLo,wHi:DAY.wHi,sunC:DAY.sunC,moon:DAYN.moon,stars:DAYN.stars},
+    vertexShader:'varying vec2 vU;varying vec3 vW;varying float vE;void main(){vE=normal.x;vU=uv;vW=(modelMatrix*vec4(position,1.0)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.0);}',
+    fragmentShader:'uniform float uT;uniform sampler2D noise;uniform vec3 sun;uniform vec3 fogC;uniform vec3 deep;uniform vec3 wLo;uniform vec3 wHi;uniform vec3 sunC;uniform vec3 moon;uniform float stars;varying vec2 vU;varying vec3 vW;varying float vE;void main(){'
       +'vec2 u=vU*vec2(.5,.35);float a=texture2D(noise,u+vec2(uT*.01,uT*-.09)).r;float b=texture2D(noise,u*2.3+vec2(-uT*.015,uT*-.13)).r;'
+      +'float nr=1.-smoothstep(10.,60.,distance(vW,cameraPosition));vec2 rp=vec2(0.);if(nr>0.)rp=(vec2(texture2D(noise,vU*vec2(2.6,1.7)+vec2(uT*.03,-uT*.42)).r,texture2D(noise,vU*vec2(3.7,2.3)+vec2(-uT*.05,-uT*.55)).r)-.5)*nr;a+=rp.x*.5;b+=rp.y*.5;'
       +'vec3 N=normalize(vec3((a-.5)*.5,1.0,(b-.5)*.5));vec3 V=normalize(vW-cameraPosition);vec3 R=reflect(V,N);'
       +'float f=pow(1.0-max(dot(-V,N),0.0),2.0);'
       +'vec3 skyc=mix(wLo,wHi,smoothstep(.02,.5,R.y));'
       +'vec3 c=mix(deep,skyc,.3+.65*f);c+=sunC*(pow(max(dot(normalize(R),sun),0.),40.)*.9*smoothstep(-.03,.03,sun.y)+stars*pow(max(dot(normalize(R),moon),0.),60.)*.6);'
       +'c=mix(c,mix(wLo,vec3(1.),.5),smoothstep(.66,.8,a*.6+b*.5)*.5);'
-      +'float d=distance(vW,cameraPosition);gl_FragColor=vec4('+(SKY.near<0?'mix(c,fogC,1.-exp(-d/9000.))':'mix(c,fogC,smoothstep('+SKY.near+'.,'+SKY.far+'.,d))')+',1.0);}'});
+      +'float d=distance(vW,cameraPosition);gl_FragColor=vec4('+(SKY.near<0?'mix(c,fogC,1.-exp(-d/9000.))':'mix(c,fogC,smoothstep('+SKY.near+'.,'+SKY.far+'.,d))')+','+(edge?'1.-smoothstep(.62,1.,abs(vE)+(a-.5)*.3)*.92':'1.0')+');}'});
 }
 function buildSunsetRiver(){
   riverMat=null;
@@ -696,7 +697,7 @@ function buildRange(){
         +'vec3 c=mix(mix(wood,rock,smoothstep(3300.,4100.,h)),sc,snow);'
         +'float o=pow(d/9000.,1.1)*exp(-max(h-800.,0.)/1250.)*mix(2.2,1.,close);'                /* the air is thick in the valleys and clear up high */
         +'c=haze(c,fogC,o+low*1.4);gl_FragColor=vec4(c,t.a);}'}));
-    m.frustumCulled=false;m.renderOrder=1;rangeMesh.add(m);});
+    m.frustumCulled=false;m.renderOrder=1;rangeMesh.add(mirrored(m));});
   world.add(rangeMesh);
 }
 
@@ -1037,19 +1038,46 @@ function setSunFor(ch){
   SKY.near=ch.alpine?500:ch.valley?160:ch.town?-9000:95;SKY.far=ch.alpine?26000:ch.valley?30000:ch.town?5200:400;   /* the real map is seen for kilometres */
   camera.near=ch.town?0.25:0.1;camera.far=ch.alpine?17000:ch.valley?38000:ch.town?12000:1500;camera.updateProjectionMatrix();sky.scale.setScalar(ch.alpine?19:ch.valley?42:ch.town?9.2:1);
 }
+/* the lake mirrors the hills, the snow peaks and the sky: a second, small picture taken from under the water.
+   Only what carries layer 1 is in it. It is renewed every second frame, and not at all when the frame rate is low. */
+var MIRROR={cam:null,rt:null,m:new THREE.Matrix4(),on:{value:0},n:0,busy:false};
+function mirrored(o){o.traverse(function(q){q.layers.enable(1);});return o;}
+function mirrorFrame(r,sc,cam){
+  var M=MIRROR;if(M.busy||cam===M.cam||cam.position.y<LAKE_Y+0.05)return;
+  if(quality.level>=2){M.on.value=0;return;}
+  if(M.on.value&&(M.n=(M.n+1)%2))return;
+  if(!M.rt){M.rt=new THREE.WebGLRenderTarget(640,360,{colorSpace:THREE.SRGBColorSpace,generateMipmaps:false});M.rt.isXRRenderTarget=true;   /* the same colours as on the screen */
+    M.cam=new THREE.PerspectiveCamera();M.cam.layers.set(1);[sun,hemi,fill,sky].forEach(function(l){l.layers.enable(1);});}
+  var c=M.cam,p=cam.position,e=cam.matrixWorld.elements;
+  c.position.set(p.x,2*LAKE_Y-p.y,p.z);c.up.set(e[4],-e[5],e[6]);c.lookAt(p.x-e[8],2*LAKE_Y-p.y+e[9],p.z-e[10]);c.updateMatrixWorld();c.projectionMatrix.copy(cam.projectionMatrix);c.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
+  M.m.set(0.5,0,0,0.5,0,0.5,0,0.5,0,0,0.5,0.5,0,0,0,1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
+  var was=r.getRenderTarget(),au=r.shadowMap.autoUpdate,sp=sky.position.y;M.busy=true;r.shadowMap.autoUpdate=false;sky.position.y=c.position.y;sky.updateMatrixWorld();
+  r.setRenderTarget(M.rt);r.clear();r.render(sc,c);r.setRenderTarget(was);sky.position.y=sp;sky.updateMatrixWorld();r.shadowMap.autoUpdate=au;M.busy=false;M.on.value=1;
+}
+function depthTexture(){ /* how deep the lake is, from the height grid: 0 at the shore, 1 at 2 m */
+  var D=CITY_DATA,C=CITY,n=D.nx*D.ny,a=new Uint8Array(n),i;for(i=0;i<n;i++)a[i]=clamp(-C.h[i]/D.q/2,0,1)*255;
+  var t=new THREE.DataTexture(a,D.nx,D.ny,THREE.RedFormat);t.unpackAlignment=1;t.magFilter=t.minFilter=THREE.LinearFilter;t.needsUpdate=true;return t;
+}
 function buildLake(g){
-  riverMat=null;
-  var m=new THREE.ShaderMaterial({uniforms:{uT:uTime,noise:{value:cloudNoise},sun:{value:SUN_SKY},fogC:DAY.fog,deep:DAY.water,wLo:DAY.wLo,wHi:DAY.wHi,sunC:DAY.sunC,moon:DAYN.moon,stars:DAYN.stars},
+  LAKE_Y=0;riverMat=null;MIRROR.on.value=0;var D=CITY_DATA;   /* heights on this map are counted from the lake */
+  var m=new THREE.ShaderMaterial({transparent:true,uniforms:{uT:uTime,noise:{value:cloudNoise},sun:{value:SUN_SKY},fogC:DAY.fog,deep:DAY.water,wLo:DAY.wLo,wHi:DAY.wHi,sunC:DAY.sunC,moon:DAYN.moon,stars:DAYN.stars,
+      dep:{value:depthTexture()},box:{value:new THREE.Vector4(D.x0-D.g/2,D.y0-D.g/2,1/(D.g*D.nx),1/(D.g*D.ny))},mir:{value:null},mirM:{value:MIRROR.m},mirOn:MIRROR.on},
     vertexShader:'varying vec3 vW;void main(){vW=(modelMatrix*vec4(position,1.0)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.0);}',
-    fragmentShader:'uniform float uT;uniform sampler2D noise;uniform vec3 sun;uniform vec3 fogC;uniform vec3 deep;uniform vec3 wLo;uniform vec3 wHi;uniform vec3 sunC;uniform vec3 moon;uniform float stars;varying vec3 vW;void main(){'
+    fragmentShader:'uniform float uT;uniform sampler2D noise;uniform vec3 sun;uniform vec3 fogC;uniform vec3 deep;uniform vec3 wLo;uniform vec3 wHi;uniform vec3 sunC;uniform vec3 moon;uniform float stars;uniform sampler2D dep;uniform vec4 box;uniform sampler2D mir;uniform mat4 mirM;uniform float mirOn;varying vec3 vW;void main(){'
       +'vec2 u=vW.xz*.045;float a=texture2D(noise,u+vec2(uT*.012,uT*.007)).r;float b=texture2D(noise,u*2.7+vec2(-uT*.017,uT*.013)).r;'
-      +'float d=distance(vW,cameraPosition);float k=.30/(1.+d*.012);'
-      +'vec3 N=normalize(vec3((a-.5)*k,1.0,(b-.5)*k));vec3 V=normalize(vW-cameraPosition);vec3 R=normalize(reflect(V,N));'
+      +'float d=distance(vW,cameraPosition),near=1.-smoothstep(12.,70.,d);vec2 rp=vec2(0.);if(near>0.)rp=(vec2(texture2D(noise,vW.xz*.31+vec2(uT*.05,uT*.031)).r,texture2D(noise,vW.zx*.37+vec2(-uT*.043,uT*.05)).r)-.5)*near;'
+      +'float k=.30/(1.+d*.012);vec3 N=normalize(vec3((a-.5)*k+rp.x*.12,1.0,(b-.5)*k+rp.y*.12));vec3 V=normalize(vW-cameraPosition);vec3 R=normalize(reflect(V,N));'
       +'float f=pow(1.0-max(dot(-V,N),0.0),3.0);'
+      +'vec2 q=(vec2(vW.x,-vW.z-'+CITY_S0.toFixed(1)+')-box.xy)*box.zw;float z=q.x<0.||q.y<0.||q.x>1.||q.y>1.?1.:texture2D(dep,q).r;'
       +'vec3 skyc=mix(wLo,wHi,smoothstep(.02,.45,R.y));'
-      +'vec3 c=mix(deep,skyc,.22+.72*f);c+=sunC*(pow(max(dot(R,sun),0.),70.)*1.1*smoothstep(-.03,.03,sun.y)+stars*pow(max(dot(R,moon),0.),90.)*.7);'
-      +'gl_FragColor=vec4(mix(c,fogC,1.-exp(-d/4500.)),1.0);}'});
-  var w=new THREE.Mesh(g,m);w.position.y=LAKE_Y;world.add(w);
+      +'if(mirOn>.5){vec4 mp=mirM*vec4(vW,1.);vec2 mu=mp.xy/mp.w+N.xz*vec2(.22,.5)*(.25+.75*smoothstep(4.,60.,d));skyc=texture2D(mir,clamp(mu,.002,.998)).rgb*.94;}'
+      +'float calm=smoothstep(.42,.62,texture2D(noise,vW.xz*.0021+uT*.0011).r);'                     /* wind patches: bands of ruffled water between the mirrors */
+      +'vec3 body=mix(mix(deep,vec3(.36,.47,.36)*dot(wHi,vec3(.45)),.55),deep,smoothstep(.1,.9,z));'
+      +'vec3 c=mix(body,skyc,.34+.60*f);c=mix(c,mix(body,mix(wLo,wHi,.5),.3+.5*f),calm*.38);c+=sunC*(pow(max(dot(R,sun),0.),70.)*1.1*smoothstep(-.03,.03,sun.y)+stars*pow(max(dot(R,moon),0.),90.)*.7);'
+      +'float lap=z*2.+(b-.5)*.10+sin(uT*.8+a*9.)*.025;float foam=(1.-smoothstep(.03,.12,abs(lap-.13)))*(1.-smoothstep(30.,110.,d));c=mix(c,mix(wLo,vec3(1.),.55),foam*.7);'
+      +'float al=mix(smoothstep(-.02,.30,lap)*.5,1.,max(smoothstep(.10,.5,z),f*.75*smoothstep(.0,.22,z)));'
+      +'gl_FragColor=vec4(mix(c,fogC,1.-exp(-d/4500.)),max(al,foam*.6));}'});
+  var w=new THREE.Mesh(g,m);w.position.y=LAKE_Y;w.renderOrder=-1;w.onBeforeRender=function(r,sc,cam){mirrorFrame(r,sc,cam);m.uniforms.mir.value=MIRROR.rt&&MIRROR.rt.texture;};world.add(w);
 }
 /* ---- shop signs share one picture, so all of them are a single draw ---- */
 var SIGNS=[['याक बेकरी','Yak & Crumb Bakery','#7a3b1d','#ffe9c2'],['Two Boots Trekking','Maps · Guides · Permits','#17508a','#ffffff'],['चिया पसल','Tea shop','#2f6b3c','#fff3c9'],
@@ -1175,6 +1203,7 @@ function loadCity(){
         if(!best)break;best[0].used=true;line=line.concat(best[1].slice(1));}}
     C.roads.push({k:r.k,w:r.w,p:line});
   });
+  if(D.w&&D.w.length)[[C.h,D.q||50],[C.ch,D.cq||10]].forEach(function(z){for(var i=0;i<z[0].length;i++)if(z[0][i]<0){var m=-z[0][i]/z[1]/2.6;if(m<1)z[0][i]=-Math.round(2.6*Math.pow(m,1.8)*z[1]);}});   /* a gentle beach under the water */
   levelRoads();
   if(D.b)D.b.forEach(function(r){addHouse(r,null);});   /* after the levelling, so houses stand on the final ground */
   /* the network: every bend is a node; find the way to the edge of town from all of them */
@@ -1358,7 +1387,7 @@ function gridTiles(a,kinds,nx,ny,x0,y0,g,q,T,skip,mat){
     if(!I.length)continue;
     var geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(P,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));
     geo.setAttribute('color',new THREE.Float32BufferAttribute(C,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));if(TR)geo.setAttribute('terr',new THREE.Float32BufferAttribute(TR,1));geo.setIndex(I);
-    var m=new THREE.Mesh(geo,mat);m.receiveShadow=true;world.add(m);
+    var m=mirrored(new THREE.Mesh(geo,mat));m.receiveShadow=true;world.add(m);
   }
 }
 /* high ground close up: the grain is laid on from three sides, so cliffs do not smear, and the snow has a real edge */
@@ -1653,7 +1682,7 @@ function buildGroundTile(t){
   for(j=0;j<n;j++)for(i=0;i<n;i++){var e=j*w+i;if(sunk(P,e)&&sunk(P,e+1)&&sunk(P,e+w)&&sunk(P,e+w+1))continue;I.push(e,e+1,e+w,e+1,e+w+1,e+w);}
   if(!I.length){t.ground={add:0};return;}
   var V=w*w;[[0,1,V],[n*w,1,V+w],[0,w,V+2*w],[n,w,V+3*w]].forEach(function(s,z){for(var i=0;i<n;i++){var a=s[0]+i*s[1],b=a+s[1],c=s[2]+i;if(z===0||z===3)I.push(a,c,b,b,c,c+1);else I.push(a,b,c,b,c+1,c);}});
-  g.setIndex(I);var m=new THREE.Mesh(g,TM.ground);m.receiveShadow=true;world.add(m);t.ground=m;
+  g.setIndex(I);var m=new THREE.Mesh(g,TM.ground);m.receiveShadow=true;mirrored(m);world.add(m);t.ground=m;
 }
 /* the coarse ground: one mesh for each 800 m, without the tiles that have fine ground */
 var midBlocks=null;
@@ -1661,7 +1690,7 @@ function buildMid(){
   var C=CITY,D=CITY_DATA,B=C.tn/2,n=2*D.tile/40;midBlocks=[];
   for(var j=0;j<B;j++)for(var i=0;i<B;i++){
     var g=landGeo(i*n*4,j*n*4,n,4,true);g.setIndex(new THREE.BufferAttribute(new Uint16Array(n*n*6+n*8*6),1));
-    var m=new THREE.Mesh(g,TM.ground);m.receiveShadow=true;world.add(m);midBlocks.push({i:i,j:j,m:m,dirty:true});}
+    var m=new THREE.Mesh(g,TM.ground);m.receiveShadow=true;mirrored(m);world.add(m);midBlocks.push({i:i,j:j,m:m,dirty:true});}
 }
 function fineAt(ti,tj){var C=CITY;return ti>=0&&tj>=0&&ti<C.tn&&tj<C.tn&&!!C.tl[tj*C.tn+ti].ground;}
 function indexMid(b){
@@ -1750,14 +1779,14 @@ function* detailTile(t){
   var tr=t.trees.filter(function(q){return Math.hypot(q[0]-CITY_START[0],q[1]-CITY_START[1]-12)>26&&Math.hypot(q[0]-firstSpot()[0]-6,q[1]-firstSpot()[1]-4)>21&&!C.taken.some(function(k){return Math.hypot(k[0]-q[0],k[1]-CITY_S0-q[1])<k[2]+1.5;});});
   t.cols=tr.map(function(q){return {s:q[1]+CITY_S0,dx:q[0],r:0.4};});yield;
   if(tr.length){
-    var d=new THREE.Object3D(),c=new THREE.Color(),seg={},cr=new THREE.InstancedMesh(TM.crownG,TM.crown,tr.length),tints=[0xffffff,0xf4ecc0,0xe2f0c8];
+    var d=new THREE.Object3D(),c=new THREE.Color(),seg={},cr=mirrored(new THREE.InstancedMesh(TM.crownG,TM.crown,tr.length)),tints=[0xffffff,0xf4ecc0,0xe2f0c8];
     for(i=0;i<tr.length;i++){var a=tr[i],y=cityY(a[0],a[1])+0.07,k=Math.floor((a[0]-t.x)/100)+4*Math.floor((a[1]-t.y)/100),wood=y>12?1.15:1,sc=(0.95+r()*0.65)*wood,sy=sc*(0.88+r()*0.26),ro=r()*6.28;
       c.setHex(tints[Math.floor(r()*3)]).multiplyScalar(0.85+r()*0.27);
       d.position.set(a[0],y,-(a[1]+CITY_S0));d.rotation.set(0,ro,0);d.scale.setScalar(sc);d.updateMatrix();cr.setMatrixAt(i,d.matrix);cr.setColorAt(i,c);
       d.position.y-=0.1*sc;d.scale.set(sc,sy,sc);d.updateMatrix();(seg[k]=seg[k]||[]).push([d.matrix.clone(),c.clone()]);
       if(i%120===119)yield;}
     cr.computeBoundingSphere();g.add(cr);yield;
-    for(var key in seg){var im=new THREE.InstancedMesh(TM.treeG,TM.tree,seg[key].length);seg[key].forEach(function(z,i){im.setMatrixAt(i,z[0]);im.setColorAt(i,z[1]);});im.castShadow=im.receiveShadow=true;im.computeBoundingSphere();im.visible=false;g.add(im);
+    for(var key in seg){var im=mirrored(new THREE.InstancedMesh(TM.treeG,TM.tree,seg[key].length));seg[key].forEach(function(z,i){im.setMatrixAt(i,z[0]);im.setColorAt(i,z[1]);});im.castShadow=im.receiveShadow=true;im.computeBoundingSphere();im.visible=false;g.add(im);
       t.segs.push({m:im,x:t.x+(key%4+0.5)*100,s:t.y+(Math.floor(key/4)+0.5)*100+CITY_S0,far:125,shadow:true});}
     yield;
   }
@@ -1815,7 +1844,7 @@ function buildFar(){
   if(!C.fh){C.fh=[];for(i=0;i<u.length;i+=8)C.fh.push([D.x0+(u[i]|u[i+1]<<8)/10,D.y0+(u[i+2]|u[i+3]<<8)/10,u[i+4]/4,u[i+5]/4,u[i+6]/255*Math.PI,u[i+7]]);}
   C.fh.forEach(function(h){k=Math.floor((h[0]-D.x0)/P)+B*Math.floor((h[1]-D.y0)/P);(by[k]=by[k]||[]).push(h);});
   var box=new THREE.BoxGeometry(1,1,1);box.translate(0,0.5,0);
-  for(k in by){var im=new THREE.InstancedMesh(box,farHouseMat,by[k].length);by[k].forEach(function(h,i){
+  for(k in by){var im=mirrored(new THREE.InstancedMesh(box,farHouseMat,by[k].length));by[k].forEach(function(h,i){
       d.position.set(h[0],cityY(h[0],h[1])-2,-(h[1]+CITY_S0));d.rotation.set(0,h[4],0);d.scale.set(Math.max(3,h[2]),h[5]*3+2.4,Math.max(3,h[3]));d.updateMatrix();im.setMatrixAt(i,d.matrix);im.setColorAt(i,c.setHex(HPAINT[Math.floor(r()*12)]).multiplyScalar(0.86+r()*0.2));});
     im.computeBoundingSphere();world.add(im);}
   /* woods */
@@ -2537,10 +2566,10 @@ function buildRivers(){
   CITY_DATA.rv.forEach(function(r){
     var w=r[0]+(r[0]>5?3:1.5),p=[],i,b0=o.P.length/3,l=0;for(i=1;i<r.length;i+=3)p.push([r[i],r[i+1],r[i+2]]);
     p.forEach(function(q,i){var a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],tx=b[0]-a[0],ty=b[1]-a[1],m=Math.hypot(tx,ty)||1;if(i)l+=Math.hypot(q[0]-p[i-1][0],q[1]-p[i-1][1]);
-      [-1,1].forEach(function(s,c){o.P.push(q[0]+ty/m*s*w/2,q[2]+0.12,-(q[1]-tx/m*s*w/2+CITY_S0));o.N.push(0,1,0);o.U.push(c*w/7.5,l/9);});
+      [-1,1].forEach(function(s,c){o.P.push(q[0]+ty/m*s*w/2,q[2]+0.12,-(q[1]-tx/m*s*w/2+CITY_S0));o.N.push(s,1,0);o.U.push(c*w/7.5,l/9);});
       if(i<p.length-1){var e=b0+i*2;o.I.push(e,e+1,e+2,e+1,e+3,e+2);}if(r[0]>5)CITY.riverPts.push([q[0],q[1],r[0]]);});
   });
-  world.add(new THREE.Mesh(geoOf(o),riverMaterial()));
+  world.add(new THREE.Mesh(geoOf(o),riverMaterial(true)));
 }
 function riverNear(){var d=1e9;(CITY.riverPts||[]).forEach(function(p){d=Math.min(d,Math.hypot(p[0]-state.dx,p[1]-state.s+CITY_S0)-p[2]/2);});return d;}
 function buildValley(){
@@ -5135,7 +5164,7 @@ function vehMesh(kind,colour){
   var m=new THREE.Mesh(g,LIFE.mat);m.castShadow=m.receiveShadow=true;m.frustumCulled=false;return m;
 }
 function shoreNear(x,y){ /* the nearest bit of open water, and which way is out */
-  for(var k=1;k<1600;k++){var a=k*2.4,d=Math.sqrt(k)*4,X=x+Math.cos(a)*d,Y=y+Math.sin(a)*d;if(cityY(X,Y)>-0.6)continue;
+  for(var k=1;k<1600;k++){var a=k*2.4,d=Math.sqrt(k)*4,X=x+Math.cos(a)*d,Y=y+Math.sin(a)*d;if(cityY(X,Y)>-0.25)continue;
     var h=0,best=0;for(var i=0;i<16;i++){var q=i*Math.PI/8,v=cityY(X+Math.sin(q)*14,Y+Math.cos(q)*14);if(v<best){best=v;h=q;}}
     return [X,Y,h];}
   return null;
@@ -5163,7 +5192,7 @@ function jetty(s){ /* a few planks from the shore */
   var B=new THREE.BoxGeometry(1,1,1),q=[],i;for(i=0;i<9;i++)q.push([B,i%2?0x9a7448:0x8a6640,0,0.42,-i*0.62,1.7,0.09,0.56]);for(i=0;i<3;i++)[-0.8,0.8].forEach(function(x){q.push([B,0x6b4a2c,x,-0.4,-i*2.3,0.14,2.1,0.14]);});
   var m=new THREE.Mesh(partGeo(q),TM.bits),x=s[0]-Math.sin(s[2])*0.4+Math.cos(s[2])*1.9,y=s[1]-Math.cos(s[2])*0.4-Math.sin(s[2])*1.9;m.position.set(x,0,-(y+CITY_S0));m.rotation.y=Math.PI-s[2];m.receiveShadow=true;world.add(m);
 }
-function nearVeh(){var b=null,bd=9;PARK.forEach(function(v){if(v.by)return;var d=Math.hypot(v.x-state.dx,v.y-state.s+CITY_S0);if(d<(v.kind==='boat'?5.2:v.kind==='wing'?4.4:3.4)&&d<bd){bd=d;b=v;}});return b;}
+function nearVeh(){var b=null,bd=9;PARK.forEach(function(v){if(v.by)return;var d=Math.hypot(v.x-state.dx,v.y-state.s+CITY_S0);if(d<(v.kind==='boat'?6:v.kind==='wing'?4.4:3.4)&&d<bd){bd=d;b=v;}});return b;}
 function landing(){ /* dry ground to step out on */
   for(var d=1.6;d<11;d+=0.8)for(var i=0;i<16;i++){var a=state.rel+Math.PI/2+i*Math.PI/8*(i%2?1:-1),x=state.dx+Math.sin(a)*d,y=state.s-CITY_S0+Math.cos(a)*d;if(cityY(x,y)>0.34&&cityFree(x,y,0.5)&&spotFree(y+CITY_S0,x))return [x,y];}
   return null;
@@ -5196,7 +5225,7 @@ function vehSim(dt){ /* simulation only: where the boat, car or motorbike goes *
   state.speed=sp;state.s+=sp*Math.cos(state.rel)*dt;state.dx+=sp*Math.sin(state.rel)*dt;
   if(v.kind==='boat'){
     var f=sp<0?-2:2.3,bx=state.dx+Math.sin(state.rel)*f,by=state.s-CITY_S0+Math.cos(state.rel)*f;
-    if(cityY(bx,by)>-0.22||cityY(state.dx,state.s-CITY_S0)>-0.3){state.s=s0;state.dx=x0;if(Math.abs(sp)>1.2)emitSim('scrape',{});state.speed=Math.abs(sp)>0.6?-sp*0.25:0;}
+    if(cityY(bx,by)>-0.04||cityY(state.dx,state.s-CITY_S0)>-0.08){state.s=s0;state.dx=x0;if(Math.abs(sp)>1.2)emitSim('scrape',{});state.speed=Math.abs(sp)>0.6?-sp*0.25:0;}
     if(!state.barahi&&Math.hypot(state.dx+388,state.s-CITY_S0+225)<48){state.barahi=true;emitSim('barahi',{});}
   }else{
     cityMove(s0,x0);pushOut(v.kind==='car'?1.2:0.55);
